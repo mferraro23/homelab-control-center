@@ -26,14 +26,9 @@ export function formatAgo(iso: string, now: Date): string {
   return `${Math.round(hours / 24)} days ago`
 }
 
-// "1.2 / 3.8 GiB (31%)". `used` is null when metrics-server didn't answer, so
-// show the capacity alone instead of pretending usage is 0.
-export function formatUsage(
-  used: number | null,
-  total: number,
-  format: (n: number) => string,
-): string {
-  if (used === null) return `${format(total)} (usage unavailable)`
-  const percent = total > 0 ? Math.round((used / total) * 100) : 0
-  return `${format(used)} / ${format(total)} (${percent}%)`
+// 0 to 100. `used` is null when metrics-server didn't answer, and that stays null
+// instead of becoming 0%, which would falsely claim the node is idle.
+export function percentOf(used: number | null, total: number): number | null {
+  if (used === null || total <= 0) return null
+  return Math.min(100, (used / total) * 100)
 }

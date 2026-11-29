@@ -222,11 +222,58 @@ The fake Kubernetes API from Part 1, extended so that rp3 starts broken (`Unknow
 3. **Cluster down:** "Couldn't refresh, showing data from 4:36:34 PM: An error occurred while retrieving node summaries." with the last table still visible.
 4. **Timing:** requests at 0, 10 015 and 20 075 ms, so evenly spaced with no overlap (plus the StrictMode duplicate at 0).
 
+## 11. Cancelled requests aren't errors (`api/Program.cs`)
+
+Refreshing the page made Visual Studio stop on a `TaskCanceledException` in `ListNodeAsync`. When the browser leaves, ASP.NET cancels the request's `CancellationToken`, and the Kubernetes call throws. Nobody is waiting for the answer, so the endpoint now catches it and returns `Results.Empty`:
+
+```csharp
+catch (OperationCanceledException) when (ct.IsCancellationRequested)
+```
+
+The `when` is an **exception filter**. It only catches the exception if the condition is true. A *timeout* talking to Kubernetes throws the same exception type, but without `ct` cancelled, and that one should stay an error. `TaskCanceledException` is a subclass of `OperationCanceledException`, so catching the base type covers both.
+
+---
+
+# Part 3: styling
+
+The table became a grid of cards, because a table doesn't fit a phone screen and the plan calls for cards. Errors became an orange "!" you click for the message.
+
+## 12. Layout
+
+- **`NodeGrid`** is a `<ul>` with CSS grid: `repeat(auto-fill, minmax(min(100%, 14rem), 1fr))`. That makes as many columns as fit, each at least 14rem wide: four across on a desktop, one on a phone. No media queries needed. `min(100%, 14rem)` stops a card overflowing a screen narrower than 14rem.
+- **`NodeCard`** (renamed again from `NodeRow`) is an `<article>` with the name, a status badge and two `UsageBar`s. The class `status-ready`, `status-notready` or `status-unknown` lets CSS colour the badge and give unhealthy cards an orange outline.
+- **`UsageBar`** shows the label and percentage, a bar, and the raw numbers ("1.3 GiB of 3.7 GiB"). The bar turns orange at 75% and red at 90%. It has `role="meter"` with `aria-value*` attributes, so a screen reader announces "Memory, 36%" instead of nothing. `formatUsage` was replaced by `percentOf`, which still returns `null` (shown as "n/a") instead of 0 when metrics are missing.
+- **Header:** the API's health became a pill in the top right. The section header shows "3 of 4 ready · Updated 5:01 PM", which becomes "Stale since …" in orange after a failed refresh.
+
+## 13. `IssueIcon`: errors on demand
+
+Every error now appears as a small orange "!" next to what it's about: an unhealthy node's badge, the API pill, or the stale timestamp. Clicking it shows the message in a bubble.
+
+- **It's a real `<button>`,** so it works with the keyboard (Tab to it, Enter or Space to open) without extra code. `aria-label` gives it a name ("Why rp3 is Unknown"), `aria-expanded` says whether it's open, and `aria-controls` links it to the bubble.
+- **Closing:** while open, an effect listens for `pointerdown` anywhere on the page and for the Escape key. A click outside the icon (`!wrapper.current.contains(event.target)`) closes it. The listeners are only attached while open, and removed in the cleanup. This is the same "everything an effect starts, its cleanup stops" rule as the polling hook.
+- **`useRef`** gives a handle to the icon's DOM element without causing re-renders. **`useId`** generates an id that's unique even with many icons on the page.
+- **Positioning:** the wrapper is `position: relative` and the bubble is `position: absolute` just below it. `align` chooses which edge they line up with (`end` for icons on the right of the page), and `max-width: min(18rem, 80vw)` keeps it on screen on a phone.
+
+## 14. Colours and dark mode
+
+All colours are **CSS custom properties** (variables) on `:root`, defined once for light mode and redefined inside `@media (prefers-color-scheme: dark)`. Components only use `var(--…)`, so dark mode needed no component-specific CSS. Text on tinted badges uses darker `--*-text` shades, which keeps contrast readable (4.5:1 is the accessibility guideline for small text). `font-variant-numeric: tabular-nums` makes every digit the same width, so the numbers don't shift sideways as they update. The bars animate to new values, unless the OS "reduce motion" setting is on.
+
+## 15. A clearer message when the API is down
+
+When the API isn't running, Vite's dev proxy answers `502` without a ProblemDetails body. `getJson` now turns any 5xx without one into "No response from the API (HTTP 502). Is it running?" instead of a bare "HTTP 502".
+
+## How Part 3 was verified
+
+Against the fake cluster (four nodes: rp3 Unknown, rp2 at 80%+, rp4 at 95% memory), with screenshots in light mode, dark mode and at iPhone width:
+- No sideways scrolling on the phone; the cards stack in one column.
+- The "!" opens the bubble on click and closes on Escape and on a click elsewhere.
+- **Cluster down:** cards stay, the header reads "Stale since …" with a "!" explaining why.
+- **API down:** the pill turns orange "API unreachable" with a "!".
+
 ## What's next
 
-1. **Styling** is yours. Hooks for it: `.node-problem` (the explanation under an unhealthy status) and `.updated` (the "Updated 4:36 PM" line). Status badges and usage bars remain good ideas.
-2. **Phase 3:** containerize and deploy to the cluster.
-3. **Alerts** (planned in `PLAN.md` under Phase 4): a `/api/cluster/health` endpoint that Uptime Kuma checks, sending a phone notification when a node goes unhealthy.
+1. **Phase 3:** containerize and deploy to the cluster.
+2. **Alerts** (planned in `PLAN.md` under Phase 4): a `/api/cluster/health` endpoint that Uptime Kuma checks, sending a phone notification when a node goes unhealthy.
 
 ## Check yourself
 

@@ -19,10 +19,12 @@ export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
 
 async function errorMessage(res: Response): Promise<string> {
   const fallback = `HTTP ${res.status}`
-  // Only our API sends problem+json. A 500 from Vite's proxy (API not running)
-  // has a different body, so don't try to parse that one.
+  // Only our API sends problem+json. A 5xx without it came from something in
+  // between, usually Vite's dev proxy when the API isn't running.
   if (!res.headers.get('content-type')?.includes('application/problem+json')) {
-    return fallback
+    return res.status >= 500
+      ? `No response from the API (${fallback}). Is it running?`
+      : fallback
   }
   try {
     const problem = (await res.json()) as ProblemDetails

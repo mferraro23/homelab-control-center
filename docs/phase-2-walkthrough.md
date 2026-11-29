@@ -152,7 +152,7 @@ A kubeconfig is just YAML saying "server is here, use this token." Pointing it s
    - In that file, change `server: https://127.0.0.1:6443` to RP1's Tailscale IP (keep port 6443).
    - `dotnet run --project api --launch-profile http` and `npm run dev --prefix web`, then open `http://localhost:5173`.
    - k3s ships metrics-server by default, so usage numbers should appear. If they're "unavailable," check `kubectl top nodes`.
-   - Optionally run the explicit test: `dotnet test -- --filter-method "*GetNodesTest"` (with Microsoft.Testing.Platform, explicit tests run only when filtered to).
+   - Optionally run the explicit test: `dotnet test -- --filter-method "*GetNodesTest" --explicit on` (filtering selects the test, but xUnit v3 still skips `Explicit` tests unless `--explicit on` is passed).
 2. **Styling.** Paused here as you asked. `App.css` only has the Phase 1 styles. The table, the `Ready`/`NotReady`/`Unknown` status (a good candidate for colored badges), and maybe usage bars are all yours.
 3. **"Live" numbers.** The page fetches once on load. Real live updates are Phase 4 (SignalR). If you want something sooner, a `setInterval` refetch inside the effect is a fine stopgap. Remember to `clearInterval` in the cleanup.
 

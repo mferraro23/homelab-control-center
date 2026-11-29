@@ -1,0 +1,15 @@
+# A Traefik middleware: answer plain-HTTP requests with a permanent redirect to
+# the same URL on HTTPS, so typing "dash.lan" lands on the padlocked version.
+# Requests that are already HTTPS pass straight through.
+#
+# Middlewares are per namespace: Traefik won't let an Ingress use one from another
+# namespace by default, so Kuma and Homepage each need their own copy.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: dashboard
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

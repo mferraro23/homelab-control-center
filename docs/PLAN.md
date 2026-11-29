@@ -1,6 +1,60 @@
 # Homelab Control Center: Architecture and Build Plan
 
-Oct 19, 2026 · @michael
+Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
+
+## Current status (read this first in a new chat)
+
+| Phase | State | Details |
+| --- | --- | --- |
+| 1. Local skeleton | ✅ Done | |
+| 2. Cluster nodes | ✅ Done | Polling, node diagnostics, two layouts, settings page. [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md) |
+| 3. Containerize + deploy | ✅ Done | Live at `https://dash.lan`. [`docs/phase-3-guide.md`](phase-3-guide.md) |
+| 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
+| 4. More sources + live updates | ⏭️ **Next** | Includes the alerts add-on and the new Sunshine add-on |
+| 5. CI | Not started | |
+| 6. GitOps | Not started | |
+| 7. Portfolio polish | Not started | |
+
+**Working style so far:** Claude Code implements each phase and tests what it can in its cloud container (unit tests, Docker builds, a fake Kubernetes API, Playwright screenshots). It writes a guide in `docs/` explaining every change and concept, with "check yourself" questions. You run the steps that need your machines, and problems go into [`LEARNINGS.md`](../LEARNINGS.md). Each piece of work goes through a PR to `master`.
+
+### The environment, as it is now
+
+**Cluster (k3s v1.36.5, all arm64, 3.7 GiB RAM each)**
+
+| Node | IP | Notes |
+| --- | --- | --- |
+| rp1 | 192.168.50.103 | Control plane. Traefik answers here. Tailscale subnet router for `192.168.50.0/24`. |
+| rp2 | | Worker |
+| rp3 | 192.168.50.10 | Worker. Had a stray k3s *server* install that kept breaking its certificates (see `LEARNINGS.md`); removed, with a backup in `/root/k3s-server-backup` (safe to delete). |
+| rp4 | | Worker |
+
+**Outside the cluster**
+- `192.168.50.111`: Pi-hole (`pi.hole`) and Home Assistant (`ha.lan`). Also a Tailscale subnet router (`pihole`).
+- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `ha.lan`, `pi.hole` → `192.168.50.111`.
+- Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**.
+- Gaming PC: runs Sunshine natively; not part of the cluster (see the Phase 4 Sunshine add-on).
+
+**The dashboard on the cluster**
+- Namespace `dashboard`; manifests in `deploy/`, applied with `kubectl apply -k deploy/`.
+- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.1.0`).
+- The cluster pulls the image with the Secret `ghcr-pull`, made by hand from a `read:packages`-only token. **That token expires (about a year): renew it and recreate the Secret.** The push token on the PC (`write:packages`) also expires.
+- Runs as ServiceAccount `homelab-control-center`, which can only read nodes and node metrics.
+- HTTPS: cert-manager **v1.21.3**, ClusterIssuer **`lan-ca`**, root CA in Secret `cert-manager/lan-root-ca` (never export `tls.key`). The root is trusted on the Windows PC and the iPhone. `http://` redirects to `https://`.
+- Wall tablet: `https://dash.lan/?layout=board`. "Keep screen awake" works over HTTPS.
+
+**Dev machine (Windows laptop)**
+- PowerShell; ExecutionPolicy set to `RemoteSigned` for the current user.
+- `~/.kube/config` (admin) points at `https://192.168.50.103:6443`.
+- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`.
+- The default branch is **`master`**.
+
+**Shipping a change until Phase 5 automates it:** build and push a new tag (`docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/homelab-control-center:<tag> --push .`), set `newTag` in `deploy/kustomization.yaml`, then `kubectl apply -k deploy/`.
+
+### Open items carried forward
+- **Kuma and Homepage HTTPS:** hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to the other repo.
+- **Kuma monitors** that check `http://dash.lan` now follow the redirect to HTTPS and fail, because containers don't trust the home CA. Point them at `http://homelab-control-center.dashboard.svc/api/health`.
+- **Wall tablet:** not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. a Galaxy Tab A9), Chrome, the root CA installed, and app pinning; or a used iPad with Guided Access.
+- **Token expiries:** calendar reminders for the GHCR pull token (cluster) and push token (PC).
 
 ## What we're building
 
@@ -112,24 +166,39 @@ One public GitHub repo (a monorepo) holds everything, so a reviewer sees the who
 
 ```
 homelab-control-center/
-├── web/                    React + TypeScript app (Vite)
+├── web/                         React + TypeScript app (Vite)
 │   └── src/
-├── api/                    ASP.NET Core API
-│   ├── Connectors/         one class per data source
-│   ├── Hubs/               SignalR hub for live updates
-│   └── Program.cs
-├── api.Tests/              unit tests for the connectors
-├── deploy/                 Kubernetes manifests (Argo CD watches this)
-│   ├── rbac.yaml
-│   ├── deployment.yaml
-│   └── ingress.yaml
-├── .github/workflows/
-│   └── build.yaml          CI: test, build, push, bump image tag
-├── Dockerfile              multi-stage build
-└── README.md               architecture diagram + the story
+│       ├── App.tsx              polling, routing (#/settings), layout choice
+│       ├── App.css              design tokens (dark/light/system) and all styles
+│       ├── api.ts               getJson(): fetch + ProblemDetails errors
+│       ├── usePolledJson.ts     polling hook (replaced by SignalR in Phase 4)
+│       ├── settings.ts          per-device settings in localStorage, ?layout= override
+│       ├── useWakeLock.ts       keep screen awake (HTTPS only)
+│       ├── cluster.ts, format.ts  shared calculations and formatting
+│       ├── components/          IssueIcon (the "!"), Meter, Clock, Sidebar
+│       ├── views/               ClusterPage (admin table), StatusBoard, SettingsPage
+│       └── types/               NodeSummary (mirrors the C# record)
+├── api/                         ASP.NET Core API
+│   ├── Connectors/              one class per data source (ClusterConnector so far)
+│   └── Program.cs               endpoints + serving the built UI from wwwroot/
+│   (Hubs/ arrives in Phase 4 with SignalR)
+├── api.Tests/                   xUnit v3 tests (unit + WebApplicationFactory integration)
+├── deploy/                      the app's Kubernetes manifests (Argo CD will watch this)
+│   ├── kustomization.yaml       resource order + image tag (kubectl apply -k deploy/)
+│   ├── namespace.yaml, rbac.yaml, deployment.yaml, service.yaml
+│   ├── ingress.yaml             dash.lan, TLS from lan-ca, Homepage annotations
+│   └── redirect-https.yaml      Traefik HTTP→HTTPS middleware
+├── cluster/                     cluster-wide infrastructure, not part of the app
+│   └── cert-manager/lan-ca.yaml home root CA + lan-ca issuer
+├── docs/                        this plan, per-phase guides, handoffs, feature requests
+├── .github/workflows/           (Phase 5) CI: test, build, push, bump image tag
+├── Dockerfile                   multi-stage, multi-arch (no QEMU needed)
+├── .dockerignore
+├── LEARNINGS.md                 problems hit and how they were solved
+└── README.md                    (Phase 7) architecture diagram + the story
 ```
 
-Secrets never go in this repo. The Kubernetes Secret is created once by hand on the cluster, the same way you did for Homepage.
+Secrets never go in this repo. Kubernetes Secrets are created by hand on the cluster (like `ghcr-pull`), and the CA's private key never leaves it.
 
 ## Build plan
 
@@ -141,6 +210,7 @@ Create the repo, a Vite React app in `web/`, and an ASP.NET Core minimal API in 
 
 - **You'll learn:** monorepo structure, how a front end and API talk in development.
 - **Done when:** the page in your browser shows "API OK," fetched from your own API.
+- ✅ **Done.**
 
 ### Phase 2: First real data (cluster nodes)
 
@@ -148,6 +218,7 @@ Add the `KubernetesClient` package and an `/api/cluster/nodes` endpoint. Locally
 
 - **You'll learn:** the Kubernetes API, and the difference between kubeconfig auth (your laptop) and in-cluster auth (a pod).
 - **Done when:** your laptop shows RP1, RP2, and RP3 with live numbers.
+- ✅ **Done** (with four nodes: rp4 was added). Beyond the original scope: 10-second polling, node diagnostics (why a node is unhealthy and when it last checked in), node roles, a Tailscale-style redesign with an **admin table** layout and a **status board** layout for a wall tablet, and a per-device **Settings** page (layout, theme, clock, refresh rate, keep screen awake). Write-up: [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md).
 
 ### Phase 3: Containerize and deploy by hand
 
@@ -155,6 +226,7 @@ Write the multi-stage Dockerfile, build it for arm64 with `buildx`, and push it 
 
 - **You'll learn:** images and registries, multi-arch builds, RBAC, and how a pod authenticates to the cluster.
 - **Done when:** `http://dash.lan` shows your nodes, on your phone too.
+- ✅ **Done.** The API serves the built UI; the image cross-compiles for arm64 without QEMU; it runs non-root with a read-only filesystem; manifests are applied with Kustomize; the GHCR package is **private** and pulled with the `ghcr-pull` Secret. Guide: [`docs/phase-3-guide.md`](phase-3-guide.md).
 
 #### Phase 3 add-on: trusted HTTPS for every .lan app
 
@@ -172,12 +244,25 @@ Right now Traefik only serves `kuma.lan`, `home.lan` and `dash.lan` over plain H
 
 Keep the CA's private key Secret out of Git; it can sign certificates your devices will trust.
 
+- ✅ **Done for `dash.lan`** (cert-manager v1.21.3, `cluster/cert-manager/lan-ca.yaml`, redirect included). Guide: [`docs/https-guide.md`](https-guide.md).
+- **Still to do:** Kuma and Homepage, whose manifests live in another repo. Hand off [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md).
+- **Lesson for later phases:** devices trust the home CA, but **containers don't**. Anything in the cluster calling `https://*.lan` fails certificate checks. Call in-cluster services by their Service address over HTTP, or mount the root certificate (public part only) and point the runtime at it.
+
 ### Phase 4: More sources and live updates
 
-Add connectors for Pi-hole and Uptime Kuma, then Home Assistant once the Pi 5 is running. Move polling into a `BackgroundService`, push changes over SignalR, and add a light toggle that calls Home Assistant through your API.
+Add connectors for Pi-hole and Uptime Kuma, then Home Assistant. Move polling into a `BackgroundService`, push changes over SignalR, and add a light toggle that calls Home Assistant through your API.
 
 - **You'll learn:** the BFF pattern, different auth styles, WebSockets, and sending commands (not just reading data).
 - **Done when:** switching a light in the Home Assistant app updates your dashboard without a refresh, and your dashboard's toggle works too.
+
+**Notes for building it, from what exists now:**
+- **Where things are:** Pi-hole and Home Assistant are on `192.168.50.111`, **outside** the cluster; call them by LAN IP. Uptime Kuma is **in** the cluster; call it by its Service address (`http://<service>.<namespace>.svc`), not `https://kuma.lan`. If a call must be HTTPS to a `.lan` name, mount the root certificate into the pod (the containers-don't-trust-the-CA lesson above).
+- **UI:** the Sidebar already shows Pi-hole, Uptime and Home as disabled "Phase 4" placeholders. Fill in those pages, and give each new source a section in the status board's "Needs attention" list. Follow the existing patterns: `ApiState`/`NodesState` for loading and error states, `IssueIcon` for errors, `Meter` for usage, and `cluster.ts`-style helpers.
+- **Live updates:** SignalR replaces `usePolledJson`. The **Refresh every** setting then goes away, or becomes a fallback. The `IssueIcon`, stale-data marking and settings stay.
+- **Secrets:** the Pi-hole app password and the Home Assistant token go in a Kubernetes Secret (made by hand, like `ghcr-pull`) and reach the API as environment variables.
+- **RBAC:** the ServiceAccount can only read nodes and node metrics. Add only what a new connector needs.
+- **Commands need authentication first.** The light toggle (and later Wake-on-LAN) changes things in the real world, and CORS doesn't protect an endpoint (see `LEARNINGS.md`). Decide on dashboard auth before adding any command endpoint.
+- **Optional:** route `ha.lan` through Traefik (an Ingress pointing at `192.168.50.111`) so it gets a `lan-ca` certificate like the others.
 
 #### Phase 4 add-on: phone alerts when a node is unhealthy
 
@@ -194,16 +279,53 @@ Later, a "Rejoin node" button could run the fix over SSH, with a key restricted 
 - **You'll learn:** health endpoints and status codes for machines (not people), and alerting.
 - **Done when:** stopping `k3s-agent` on one Pi sends a notification to your phone within a couple of minutes.
 
+Kuma should monitor this endpoint by its internal address, `http://homelab-control-center.dashboard.svc/api/cluster/health`, not through `https://dash.lan`. Kuma's container doesn't trust the home CA.
+
+#### Phase 4 add-on: Sunshine / Moonlight game streaming
+
+The full request, verbatim: [`docs/feature-requests/sunshine-moonlight.md`](feature-requests/sunshine-moonlight.md).
+
+Sunshine (the streaming host) runs **natively on the gaming PC**, because it needs the GPU. It is never deployed to the Pis. Moonlight (the client) runs on the Fire TV, Steam Deck and phone, over Tailscale when away. The control center only **monitors and links to** Sunshine, plus a couple of convenience actions.
+
+**Build after the rest of Phase 4.** It reuses Phase 4's service section and card/row pattern, its Secret and config pattern, its command authentication, the Home Assistant connector (see Wake-on-LAN below), and the alerts add-on.
+
+**Must have**
+1. **Sunshine service entry**, laid out like the other Phase 4 services: online/offline from a health check against the Sunshine web UI (default `https://<pc-host>:47990`), and a link that opens it in a new tab.
+2. **Gaming PC status, separate from Sunshine**: "PC on, Sunshine down" and "PC off" are different problems and must look different.
+
+**Nice to have**
+3. **Wake-on-LAN** button to wake the PC from the dashboard.
+4. **Active session indicator** (who is streaming, from which client), *if* the Sunshine API exposes it.
+5. **App list** from Sunshine's `/api/apps` (basic auth).
+6. **Alerting** through the Uptime Kuma → ntfy path, low priority. The PC being off is normal and must not page anyone; at most, alert on "PC up but Sunshine down".
+
+**Config and secrets:** PC host or IP, Sunshine port, MAC address (for WoL) and the "PC up" check port are config values (env or ConfigMap). Sunshine admin username and password go in a Kubernetes Secret. Use placeholders; you'll fill in the real values.
+
+**Design decisions to make, and things to check before building:**
+- **Follow the existing patterns.** There are no service cards yet; Phase 4 creates the services UI. Build Sunshine as one more service in that pattern rather than inventing a new one.
+- **Self-signed certificate:** don't turn off certificate validation globally. Give Sunshine its own named `HttpClient` that **pins Sunshine's certificate fingerprint** (a config value). Only if that's impractical, accept any certificate on that one client.
+- **"Is the PC up?" without ping:** the dashboard pod drops all Linux capabilities (no `NET_RAW`), so ICMP ping isn't available. Use a TCP connect to a port that's open whenever the PC is on (configurable, e.g. 445 or 3389), separate from Sunshine's port.
+- **Wake-on-LAN from a pod probably won't work directly.** Magic packets are UDP broadcasts, and broadcasts don't leave the pod network (flannel). Options, best first:
+  1. Ask **Home Assistant** (on the LAN at `192.168.50.111`) to send it through its `wake_on_lan` integration. Phase 4 already talks to Home Assistant.
+  2. A small helper with `hostNetwork: true`. This weakens the pod's isolation, so only use it with a reason.
+  3. Flag it and skip, rather than hacking around it.
+  WoL is a command, so it needs the dashboard authentication decided in Phase 4. The PC's BIOS and network card must have WoL enabled, and it's most reliable over wired Ethernet.
+- **Sunshine API:** confirm the current endpoints against Sunshine's docs for the installed version, since they've changed between versions. Don't assume `/api/apps` or any session endpoint exists until checked.
+- **Moonlight away from home:** Tailscale on the gaming PC, or reach it through the existing subnet routers (rp1, pihole) at its LAN IP.
+
+**Done when:** Sunshine appears on the dashboard with accurate up/down status; gaming PC status is shown separately; clicking through opens the Sunshine web UI; and the nice-to-haves that were built are documented, with any skipped ones noted along with the reason.
+
 ### Phase 5: CI with GitHub Actions
 
-Write `.github/workflows/build.yaml`: run tests, build the multi-arch image, push to GHCR tagged with the commit SHA, then commit the new tag into `deploy/deployment.yaml`.
+Write `.github/workflows/build.yaml`: run tests (`dotnet test`, `npm run build`, `npm run lint`), build the multi-arch image, push to GHCR tagged with the commit SHA, then commit the new tag into **`deploy/kustomization.yaml`** (`images[0].newTag`; `kustomize edit set image` does it).
 
 - **You'll learn:** Actions workflows, cross-architecture builds, and registry auth with the built-in `GITHUB_TOKEN`.
-- **Done when:** a push to `main` produces a new image in GHCR with no manual steps.
+- **Done when:** a push to **`master`** (the default branch) produces a new image in GHCR with no manual steps.
+- **Notes:** the Dockerfile already cross-compiles, so no QEMU setup step is needed. `GITHUB_TOKEN` can push to a private package owned by the same repo (`permissions: packages: write`), and the cluster keeps pulling with `ghcr-pull`. Once CI pushes, the PC's push token can be deleted.
 
 ### Phase 6: GitOps with Argo CD
 
-Install Argo CD on the cluster and create one Application pointing at the repo's `deploy/` folder. From now on, you never run `kubectl apply` for this app.
+Install Argo CD on the cluster and create one Application pointing at the repo's `deploy/` folder (Argo CD reads `kustomization.yaml` natively). From now on, you never run `kubectl apply` for this app. A second Application can manage `cluster/` (cert-manager's CA). The `ghcr-pull` Secret and other hand-made Secrets stay out of Git.
 
 - **You'll learn:** reconciliation (the cluster continuously matching Git), drift detection, and rollback by `git revert`.
 - **Done when:** you push code, and a few minutes later it's live on `dash.lan` without touching the cluster.
@@ -214,13 +336,16 @@ Install Argo CD on the cluster and create one Application pointing at the repo's
 - A CI status badge
 - A 1 to 2 minute demo video, since the live app is only reachable on your network
 - A write-up on your portfolio site about the hardest problem you solved
-- A line explaining the security design: the dashboard is only reachable through Tailscale, so it never touches the public internet
+- A line explaining the security design: the dashboard is only reachable on the LAN or through Tailscale, so it never touches the public internet; plus the least-privilege story (read-only ServiceAccount, non-root read-only container, a private CA whose key never leaves the cluster)
+- The rp3 debugging story from `LEARNINGS.md`: the dashboard's first real run caught a node a stray k3s install kept breaking
 
 **Done when:** someone who's never seen it understands what it is and how it works from the README in about a minute.
 
 ## Learning while you build
 
 The goal is to finish able to explain every line in an interview, so use Claude Code as a tutor, not a code generator.
+
+> **How it has actually gone (Phases 2 to 3):** Claude Code has written most of the code, and each phase's guide in `docs/` explains every change, with concepts and check-yourself questions. To keep the interview test honest, read each guide and answer its questions before starting the next phase. For a phase you want to write yourself, use the prompt below.
 
 - **Write the new parts yourself.** Let Claude Code handle boilerplate you already understand (project scaffolding, CSS). Write the Kubernetes, Docker, and CI pieces by hand, with Claude Code explaining and reviewing.
 - **Ask for hints before answers.** "I'm stuck on X, give me a hint" teaches more than "fix X."
@@ -231,7 +356,9 @@ The goal is to finish able to explain every line in an interview, so use Claude 
 A prompt to start each phase in Claude Code:
 
 ```
-We're building the Homelab Control Center: a React + TypeScript front end and an ASP.NET Core API, deployed to my 3-node k3s cluster on Raspberry Pis (arm64).
+We're building the Homelab Control Center: a React + TypeScript front end and an ASP.NET Core API, deployed to my 4-node k3s cluster on Raspberry Pis (arm64).
+
+Read docs/PLAN.md first, especially "Current status", then LEARNINGS.md.
 
 We're on Phase [N]: [paste the phase description from the plan].
 

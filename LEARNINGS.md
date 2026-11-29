@@ -176,7 +176,14 @@ Not necessarily. Whatever the skipped test covers is untested. Read its `Skip` r
 
 Problems hit while building, newest first.
 
-### Phase 3: Containerize and deploy
+### Phase 3 add-on: HTTPS
+
+Guide: [`docs/https-guide.md`](docs/https-guide.md).
+
+- **Devices trust the home CA; containers don't.** Uptime Kuma checking `http://dash.lan` now follows the redirect to HTTPS and fails verification. Inside the cluster, call Service addresses (`http://<svc>.<ns>.svc`) instead, or mount the root *certificate* and set `NODE_EXTRA_CA_CERTS` (Node apps). SSHing in and running `update-ca-certificates` on a Pi doesn't help: containers have their own trust store.
+- **Trust the root on devices *before* enabling the redirect,** or every visit becomes a certificate warning.
+- **Export only `tls.crt` from `lan-root-ca`, never `tls.key`.** Whoever holds the key can make certificates for any name your devices will accept.
+
 
 Full guide and concepts: [`docs/phase-3-guide.md`](docs/phase-3-guide.md).
 

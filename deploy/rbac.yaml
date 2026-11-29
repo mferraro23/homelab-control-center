@@ -1,0 +1,41 @@
+# Who the dashboard is inside the cluster, and what it may do: read nodes and their
+# usage, nothing else. On your laptop the API uses your admin kubeconfig; in the
+# cluster it uses this identity instead, so a bug or a compromise can't change anything.
+
+# The identity. Kubernetes mounts a token for it into the pod at
+# /var/run/secrets/kubernetes.io/serviceaccount/, and the API's
+# KubernetesClientConfiguration.BuildDefaultConfig() finds it there automatically.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: homelab-control-center
+  namespace: dashboard
+---
+# The permissions. A ClusterRole (not a Role) because nodes aren't in any namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homelab-control-center-read
+rules:
+  # GET /api/v1/nodes: names, status, capacity (ClusterConnector.GetNodesAsync).
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  # GET /apis/metrics.k8s.io/v1beta1/nodes: CPU and memory usage from metrics-server.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+---
+# Connects the identity to the permissions.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-control-center-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homelab-control-center-read
+subjects:
+  - kind: ServiceAccount
+    name: homelab-control-center
+    namespace: dashboard

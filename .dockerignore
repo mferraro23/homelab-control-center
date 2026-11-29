@@ -1,0 +1,21 @@
+# Everything listed here stays out of the build context: faster builds, and no
+# secrets or local junk can end up in an image by accident.
+.git
+.github
+.claude
+.vs
+docs
+deploy
+api.Tests
+TestResults
+
+# Build output and dependencies are recreated inside the build.
+**/bin
+**/obj
+**/node_modules
+web/dist
+
+# Never send credentials to the builder.
+.kube
+**/*.kubeconfig
+.env

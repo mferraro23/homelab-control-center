@@ -1,0 +1,21 @@
+# Lists the manifests that make up the app. Apply them all with:
+#
+#   kubectl apply -k deploy/
+#
+# -k (Kustomize, built into kubectl) creates the Namespace before anything that
+# lives in it; plain `-f deploy/` would go alphabetically and fail the first time.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+
+# The image version to run, in one place. This overrides the tag written in
+# deployment.yaml. Phase 5's CI updates newTag to each commit's SHA, and
+# Phase 6's Argo CD deploys whatever this file says.
+images:
+  - name: ghcr.io/mferraro23/homelab-control-center
+    newTag: "0.1.0"

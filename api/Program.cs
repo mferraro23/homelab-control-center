@@ -16,6 +16,30 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
+// In production the API also serves the built React app from wwwroot/ (the
+// Dockerfile copies it there), so one container holds the whole app and the
+// browser talks to a single origin: no CORS, same as the Vite proxy in dev.
+// In dev there's no wwwroot and Vite serves the UI instead; these just find nothing.
+//
+// UseDefaultFiles turns "/" into "/index.html"; UseStaticFiles then serves it.
+// The UI navigates with "#/settings"-style URLs, which never reach the server,
+// so no "fall back to index.html" route is needed.
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        // Vite names bundles after their content (index-Bap4y7mc.js), so a file in
+        // /assets/ never changes: let browsers keep it for a year. index.html must
+        // always be re-checked, or a wall tablet would keep running an old version
+        // after a deploy.
+        context.Context.Response.Headers.CacheControl =
+            context.Context.Request.Path.StartsWithSegments("/assets")
+                ? "public, max-age=31536000, immutable"
+                : "no-cache";
+    },
+});
+
 app.MapGet("/api/health", () => Results.Ok(new { status = "OK" }));
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {

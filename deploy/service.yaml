@@ -1,0 +1,15 @@
+# A stable internal address for the pod. Pods get a new IP every time they're
+# recreated; this Service stays at homelab-control-center.dashboard.svc and always
+# forwards to whichever pod currently matches the selector (and is ready).
+apiVersion: v1
+kind: Service
+metadata:
+  name: homelab-control-center
+  namespace: dashboard
+spec:
+  selector:
+    app.kubernetes.io/name: homelab-control-center
+  ports:
+    - name: http
+      port: 80 # what the Ingress connects to
+      targetPort: http # the container's named port (8080)

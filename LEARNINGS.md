@@ -184,6 +184,9 @@ Full guide and concepts: [`docs/phase-3-guide.md`](docs/phase-3-guide.md).
 - **`kubectl apply -f deploy/` goes alphabetically**, so `deployment.yaml` would be created before `namespace.yaml`. `kubectl apply -k deploy/` (Kustomize) orders Namespaces first.
 - **Hash-based routing (`#/settings`) means no SPA fallback route on the server.** The part after `#` never reaches the server, so `UseDefaultFiles` + `UseStaticFiles` is enough.
 - **Cache `/assets/*` forever, `index.html` never.** Vite's file names change when their content does, so a wall tablet picks up a deploy on the next load.
+- **"failed to fetch *anonymous* token … 401" means the pull secret wasn't used at all,** not that it was wrong. The cluster was running an older `deployment.yaml` without `imagePullSecrets`, because `git pull` hadn't been run before `kubectl apply`. Check what's live with `kubectl get deploy … -o jsonpath="{.spec.template.spec.imagePullSecrets}"`.
+- **PowerShell splits `--flag=(expression)` into two arguments.** kubectl then says "exactly one NAME is required, got 2". Put the value in a variable and quote the whole thing: `"--docker-password=$pw"`.
+- **Keeping the GHCR package private** costs one hand-made Secret (`ghcr-pull`, from a `read:packages`-only token) and a calendar reminder for when that token expires.
 - **Docker inside Claude Code's cloud container** needs the proxy's CA trusted in build stages and `--network host`, and Docker Hub may rate-limit (use `mirror.gcr.io`). That's sandbox-only; the committed Dockerfile is plain.
 
 

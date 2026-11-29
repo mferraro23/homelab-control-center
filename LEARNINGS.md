@@ -176,7 +176,16 @@ Not necessarily. Whatever the skipped test covers is untested. Read its `Skip` r
 
 Problems hit while building, newest first.
 
-### Phase 2: Cluster nodes
+### Phase 3: Containerize and deploy
+
+Full guide and concepts: [`docs/phase-3-guide.md`](docs/phase-3-guide.md).
+
+- **Multi-arch without QEMU.** Build stages run on `$BUILDPLATFORM`; `dotnet publish -a $TARGETARCH` cross-compiles; the final stage only copies. Verified by building arm64 on an x86 box with no ARM emulator.
+- **`kubectl apply -f deploy/` goes alphabetically**, so `deployment.yaml` would be created before `namespace.yaml`. `kubectl apply -k deploy/` (Kustomize) orders Namespaces first.
+- **Hash-based routing (`#/settings`) means no SPA fallback route on the server.** The part after `#` never reaches the server, so `UseDefaultFiles` + `UseStaticFiles` is enough.
+- **Cache `/assets/*` forever, `index.html` never.** Vite's file names change when their content does, so a wall tablet picks up a deploy on the next load.
+- **Docker inside Claude Code's cloud container** needs the proxy's CA trusted in build stages and `--network host`, and Docker Hub may rate-limit (use `mirror.gcr.io`). That's sandbox-only; the committed Dockerfile is plain.
+
 
 Full walkthrough of the front-end wiring, polling and node diagnostics: [`docs/phase-2-walkthrough.md`](docs/phase-2-walkthrough.md).
 

@@ -1,0 +1,29 @@
+# Routes http://dash.lan to the Service. Traefik (k3s's built-in ingress
+# controller) reads this and starts forwarding requests whose Host header is dash.lan.
+# Pi-hole still needs a local DNS record so dash.lan resolves to the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: homelab-control-center
+  namespace: dashboard
+  annotations:
+    # Homepage reads these and adds a tile for the dashboard automatically.
+    # Change the group to match the one your other apps use.
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: Homelab Control Center
+    gethomepage.dev/description: Cluster nodes and services
+    gethomepage.dev/group: Homelab
+    gethomepage.dev/icon: mdi-view-dashboard
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dash.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: homelab-control-center
+                port:
+                  name: http

@@ -1,0 +1,6 @@
+# A folder for everything the dashboard owns, so `kubectl get all -n dashboard`
+# shows just this app, and `kubectl delete namespace dashboard` removes all of it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dashboard

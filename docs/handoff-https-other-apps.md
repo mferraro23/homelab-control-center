@@ -71,7 +71,34 @@ Browsers trust the home CA; **containers don't.** Anything that makes HTTPS requ
 Pick one fix per app. The first is the simplest:
 
 1. **Use internal Service URLs instead of `.lan` names** for checks inside the cluster, e.g. `http://homelab-control-center.dashboard.svc/api/health` for the dashboard. These skip Traefik and TLS entirely, and test the app itself. Keep one external `https://*.lan` check if you also want to monitor Traefik, DNS and the certificate.
-2. **Trust the root in the container.** Both apps are Node.js, which reads extra CAs from `NODE_EXTRA_CA_CERTS`. Put the root *certificate* (public, `tls.crt` only) in a ConfigMap, mount it, and set `NODE_EXTRA_CA_CERTS=/path/to/homelab-root-ca.crt`.
+2. **Trust the root in the container.** Both apps are Node.js, which reads extra CAs from `NODE_EXTRA_CA_CERTS`. Store the root *certificate* (public, `tls.crt` only) as a ConfigMap in the app's namespace:
+
+   ```powershell
+   kubectl -n <namespace> create configmap homelab-root-ca --from-file=homelab-root-ca.crt=$HOME\Downloads\homelab-root-ca.crt
+   ```
+
+   Then mount it and point Node at it, in the app's Deployment:
+
+   ```yaml
+   spec:
+     template:
+       spec:
+         containers:
+           - name: <container>
+             env:
+               - name: NODE_EXTRA_CA_CERTS
+                 value: /etc/homelab-ca/homelab-root-ca.crt
+             volumeMounts:
+               - name: homelab-ca
+                 mountPath: /etc/homelab-ca
+                 readOnly: true
+         volumes:
+           - name: homelab-ca
+             configMap:
+               name: homelab-root-ca
+   ```
+
+   Adding the root to a Pi's own trust store (`update-ca-certificates` over SSH) does **not** help: containers have their own filesystem and trust store, and Node ignores the system store anyway.
 3. **Avoid** Kuma's "Ignore TLS/SSL error" option: it hides real certificate problems.
 
 ## Order of operations

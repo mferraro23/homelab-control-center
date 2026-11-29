@@ -24,6 +24,14 @@ app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Progra
     {
         nodeSummaries = await cluster.GetNodesAsync(ct);
     }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+        // The browser went away mid-request (page refresh, tab closed, fetch aborted).
+        // Nobody is waiting for an answer, so this isn't an error: stop quietly.
+        // The `when` filter matters: a timeout also throws OperationCanceledException,
+        // but without `ct` being cancelled, and that one *should* stay an error.
+        return Results.Empty;
+    }
     catch (HttpRequestException ex)
     {
         logger.LogError(ex, "Error retrieving node summaries");

@@ -31,7 +31,7 @@ components/NodeCard.tsx(6,17): error TS2551: Property 'Name' does not exist on t
 
 ### 2. Files moved into `web/src/`
 
-**Moved:** `web/types/NodeSummary.ts` to `web/src/types/` and `web/components/NodeCard.tsx` to `web/src/components/NodeRow.tsx` (done with `git mv`, so Git keeps the file history).
+**Moved:** `web/types/NodeSummary.ts` to `web/src/types/` and `web/components/NodeCard.tsx` to `web/src/components/NodeRow.tsx`. I used `git mv`, but Git decides renames by content similarity, so `NodeSummary.ts` shows as a rename while the rewritten `NodeRow.tsx` shows as a delete plus an add.
 
 **Why:** `web/tsconfig.app.json` has `"include": ["src"]`. Files outside `src` were only type-checked because `App.tsx` happened to import them, and Vite's convention is that all app code lives under `src/`. The plan's repo layout also puts it there.
 

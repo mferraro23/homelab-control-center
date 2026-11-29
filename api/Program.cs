@@ -24,6 +24,14 @@ app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Progra
     {
         nodeSummaries = await cluster.GetNodesAsync(ct);
     }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+        // The browser went away mid-request (page refresh, tab closed, fetch aborted).
+        // Nobody is waiting for an answer, so this isn't an error: stop quietly.
+        // The `when` filter matters: a timeout also throws OperationCanceledException,
+        // but without `ct` being cancelled, and that one *should* stay an error.
+        return Results.Empty;
+    }
     catch (HttpRequestException ex)
     {
         logger.LogError(ex, "Error retrieving node summaries");
@@ -36,9 +44,16 @@ app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Progra
     }
     catch (HttpOperationException ex)
     {
-        var statusCode = ex.Response.StatusCode == HttpStatusCode.Unauthorized ? StatusCodes.Status401Unauthorized : ex.Response.StatusCode == HttpStatusCode.Forbidden ? StatusCodes.Status403Forbidden : StatusCodes.Status502BadGateway;
-        var detail = statusCode == StatusCodes.Status401Unauthorized ? "Unauthorized access to the Kubernetes cluster. If you are the owner, check RBAC." : statusCode == StatusCodes.Status403Forbidden ? "Forbidden access to the Kubernetes cluster. If you are the owner, check RBAC." : "An error occurred while retrieving node summaries.";
-        logger.LogError(statusCode, detail);
+        // The cluster answered but refused. The specific reason goes to the log for the owner.
+        // The browser still gets a 502: its own request was fine, and a 401 would wrongly
+        // tell it that *it* needs to log in.
+        var reason = ex.Response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "Kubernetes rejected our credentials (401). Check the kubeconfig or ServiceAccount token.",
+            HttpStatusCode.Forbidden => "Kubernetes denied access (403). Check that RBAC allows listing nodes.",
+            _ => $"Kubernetes returned HTTP {(int)ex.Response.StatusCode}."
+        };
+        logger.LogError(ex, "Error retrieving node summaries: {Reason}", reason);
         return Results.Problem(
             detail: "There was an error reaching the node cluster.",
             statusCode: StatusCodes.Status502BadGateway,

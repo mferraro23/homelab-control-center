@@ -178,6 +178,24 @@ Problems hit while building, newest first.
 
 ### Phase 2: Cluster nodes
 
+Full walkthrough of the front-end wiring, polling and node diagnostics: [`docs/phase-2-walkthrough.md`](docs/phase-2-walkthrough.md).
+
+- **First real run caught a broken node: rp3 `Unknown` (Nov 29).** `kubectl describe node rp3` showed "Kubelet stopped posting node status." rp3 answered pings and `k3s-agent` was running, but its log was full of `x509: certificate signed by unknown authority` on every call to RP1.
+  - **First theory (wrong):** RP1's cluster CA had changed when its k3s restarted at 10:03, leaving rp3 with a stale copy. Moving `/var/lib/rancher/k3s/agent` aside made rp3 rejoin and turn Ready, and that seemed to confirm it.
+  - **It came back minutes later.** The new dashboard diagnostics showed the last heartbeat was only a few minutes after the rejoin, so something was undoing the fix. Ruled out with evidence: the agent's server list (`k3s-agent-load-balancer.json` had only RP1) and an IP conflict (`ip neigh` on rp3 showed RP1's real MAC).
+  - **Real cause:** `systemctl list-units | grep k3s` on rp3 showed a second service, `k3s.service`, a **k3s server** stuck in `activating auto-restart`. It was probably left over from the October setup. A k3s server runs its own embedded agent in the *same* `/var/lib/rancher/k3s/agent` folder, so every restart attempt overwrote the real agent's certificates with its own CA (created Oct 19 on rp3). RP1 rejected them.
+  - **Fix:** `systemctl disable --now k3s` on rp3, moved its unit file and `server/` folder to `/root/k3s-server-backup`, then rejoined the agent with a clean `agent/` folder. Not `k3s-uninstall.sh`: it also deletes `/usr/local/bin/k3s`, which the agent needs.
+  - **Lessons:** "pingable" isn't "healthy"; a fix that only works for a few minutes means something keeps undoing it; list *every* service on the box, not just the one you expect; `vcgencmd get_throttled` rules out power quickly on a Pi.
+- **Tailscale wasn't actually on RP1.** The plan assumed it. Installed it and made RP1 a subnet router (`--advertise-routes=192.168.50.0/24`, approved in the admin console), so LAN addresses, including the kubeconfig's `192.168.50.103`, work away from home without adding a `tls-san`.
+- **`git stash` leaves untracked files behind.** Switching branches failed on an untracked `NodeSummary.ts` even after stashing. `git stash -u` includes them.
+- **Windows PowerShell blocks `npm.ps1` by default.** `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` fixes it once per machine; `npm.cmd` works around it.
+- **`new Date()` in render is impure.** The linter flagged it in `NodeRow`. Pass the fetch time (`asOf`) down as a prop instead.
+
+- **JSON is camelCase, C# is PascalCase.** The front end read `node.Name` and failed to compile. ASP.NET Core's JSON web defaults serialize `Name` as `name`. TS types aren't checked at runtime, so a wrong *type* would have compiled and rendered `undefined`.
+- **`<tr>` straight inside `<main>` is invalid HTML.** Rows need a `<table>`/`<tbody>`. Split into `NodeTable` (table and headers) and `NodeRow` (one row).
+- **One shared `error` state mislabeled cluster failures as "API unreachable."** Health and nodes fail independently, so each got its own state.
+- **`logger.LogError(statusCode, detail)` silently dropped the exception.** The `int` converted to an `EventId`. Use `LogError(ex, "template {Name}", value)`.
+- **Testing without a cluster:** a kubeconfig pointed at a tiny fake HTTP server that returns node JSON exercises the real client end to end.
 - **`xunit` v2 is Legacy; moved to `xunit.v3`.** On the .NET 10 SDK, v3 failed with "Testing with VSTest target is no longer supported" until `global.json` opted `dotnet test` into Microsoft.Testing.Platform. The new analyzer (xUnit1051) then asked for `TestContext.Current.CancellationToken` to be passed to `GetAsync` and `ReadFromJsonAsync`.
 
 ### Phase 1: Local skeleton

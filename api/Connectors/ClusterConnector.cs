@@ -37,18 +37,28 @@ namespace api.Connectors
 
         public static NodeSummary ToSummary(V1Node node, NodeMetrics? usage)
         {
+            // The "Ready" condition is the kubelet's heartbeat. When it goes stale, the
+            // control plane flips it to Unknown and fills in why (Reason/Message).
+            var ready = node.Status.Conditions?.FirstOrDefault(c => c.Type == "Ready");
+            var status = ready?.Status switch
+            {
+                "True" => "Ready",
+                "False" => "NotReady",
+                _ => "Unknown"
+            };
+
             return new NodeSummary(
                 Name: node.Metadata.Name,
-                Status: node.Status.Conditions?.FirstOrDefault(c => c.Type == "Ready")?.Status switch
-                {
-                    "True" => "Ready",
-                    "False" => "NotReady",
-                    _ => "Unknown"
-                },
+                Status: status,
                 CpuCores: node.Status.Capacity["cpu"].ToDecimal(),
                 CpuUsedCores: usage?.Usage["cpu"].ToDecimal(),
                 MemoryBytes: node.Status.Capacity["memory"].ToDecimal(),
-                MemoryUsedBytes: usage?.Usage["memory"].ToDecimal()
+                MemoryUsedBytes: usage?.Usage["memory"].ToDecimal(),
+                // Only explain a node that isn't healthy; a Ready node's message is noise.
+                StatusMessage: status == "Ready" ? null : ready?.Message ?? ready?.Reason,
+                LastHeartbeat: ready?.LastHeartbeatTime is { } heartbeat
+                    ? new DateTimeOffset(DateTime.SpecifyKind(heartbeat, DateTimeKind.Utc))
+                    : null
             );
         }
     }
@@ -59,5 +69,7 @@ namespace api.Connectors
         decimal CpuCores,
         decimal? CpuUsedCores,
         decimal MemoryBytes,
-        decimal? MemoryUsedBytes);
+        decimal? MemoryUsedBytes,
+        string? StatusMessage,
+        DateTimeOffset? LastHeartbeat);
 }

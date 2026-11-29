@@ -179,6 +179,21 @@ Add connectors for Pi-hole and Uptime Kuma, then Home Assistant once the Pi 5 is
 - **You'll learn:** the BFF pattern, different auth styles, WebSockets, and sending commands (not just reading data).
 - **Done when:** switching a light in the Home Assistant app updates your dashboard without a refresh, and your dashboard's toggle works too.
 
+#### Phase 4 add-on: phone alerts when a node is unhealthy
+
+Came out of the rp3 incident (see `LEARNINGS.md`): rp3 answered pings the whole time it was broken, so only Kubernetes knew. The check has to ask Kubernetes, and the API already does.
+
+1. Add `GET /api/cluster/health`: `200` when every node is Ready, `503` with the unhealthy node names otherwise. Once the poller exists, answer from its snapshot.
+2. In Uptime Kuma, add an HTTP monitor on that URL (every 60 s).
+3. Add a Kuma notification (ntfy is simplest: install the app, subscribe to a topic, paste it into Kuma).
+
+Tailscale's part: when the alert arrives away from home, Tailscale (RP1 as subnet router) lets you open the dashboard and SSH in.
+
+Later, a "Rejoin node" button could run the fix over SSH, with a key restricted by a forced `command=` in `authorized_keys`. It has to go over SSH because a node that can't reach the control plane can't receive anything Kubernetes sends it. It needs dashboard authentication first, the same as the light toggle.
+
+- **You'll learn:** health endpoints and status codes for machines (not people), and alerting.
+- **Done when:** stopping `k3s-agent` on one Pi sends a notification to your phone within a couple of minutes.
+
 ### Phase 5: CI with GitHub Actions
 
 Write `.github/workflows/build.yaml`: run tests, build the multi-arch image, push to GHCR tagged with the commit SHA, then commit the new tag into `deploy/deployment.yaml`.

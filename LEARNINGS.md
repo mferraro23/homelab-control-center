@@ -178,7 +178,13 @@ Problems hit while building, newest first.
 
 ### Phase 2: Cluster nodes
 
-Full walkthrough of the front-end wiring: [`docs/phase-2-walkthrough.md`](docs/phase-2-walkthrough.md).
+Full walkthrough of the front-end wiring, polling and node diagnostics: [`docs/phase-2-walkthrough.md`](docs/phase-2-walkthrough.md).
+
+- **First real run caught a broken node: rp3 `Unknown` (Nov 29).** `kubectl describe node rp3` showed "Kubelet stopped posting node status", last heartbeat 10:25. rp3 answered pings and `k3s-agent` was running, but its log was full of `x509: certificate signed by unknown authority`, and RP1 logged `tls: bad certificate` from rp3. RP1 and rp3 held **different cluster CAs**. RP1's k3s had restarted at 10:03 (the `k3s.yaml` timestamp gave it away) and rp3 still had the old CA. Fix: stop `k3s-agent` on rp3, move `/var/lib/rancher/k3s/agent` aside, start it again so it rejoins and fetches the current CA. Lessons: "pingable" isn't "healthy"; read the agent's logs before restarting things; `vcgencmd get_throttled` rules out power quickly on a Pi.
+- **Tailscale wasn't actually on RP1.** The plan assumed it. Installed it and made RP1 a subnet router (`--advertise-routes=192.168.50.0/24`, approved in the admin console), so LAN addresses, including the kubeconfig's `192.168.50.103`, work away from home without adding a `tls-san`.
+- **`git stash` leaves untracked files behind.** Switching branches failed on an untracked `NodeSummary.ts` even after stashing. `git stash -u` includes them.
+- **Windows PowerShell blocks `npm.ps1` by default.** `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` fixes it once per machine; `npm.cmd` works around it.
+- **`new Date()` in render is impure.** The linter flagged it in `NodeRow`. Pass the fetch time (`asOf`) down as a prop instead.
 
 - **JSON is camelCase, C# is PascalCase.** The front end read `node.Name` and failed to compile. ASP.NET Core's JSON web defaults serialize `Name` as `name`. TS types aren't checked at runtime, so a wrong *type* would have compiled and rendered `undefined`.
 - **`<tr>` straight inside `<main>` is invalid HTML.** Rows need a `<table>`/`<tbody>`. Split into `NodeTable` (table and headers) and `NodeRow` (one row).

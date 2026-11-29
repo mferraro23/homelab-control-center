@@ -1,59 +1,47 @@
-import { useEffect, useState } from 'react'
-import { getJson } from './api'
 import NodeTable from './components/NodeTable'
 import { type NodeSummary } from './types/NodeSummary'
+import { usePolledJson } from './usePolledJson'
 import './App.css'
 
 type Health = { status: string }
 
+// How often to refresh. 10 s is "live enough" for a homelab: a node is marked
+// Unknown about 40 s after it stops checking in, so you'll see it within a poll.
+const POLL_MS = 10_000
+
 function App() {
-  // One state pair per request, so a failure in one doesn't hide the other:
-  // the API can be up (health OK) while the cluster is unreachable (nodes 502).
-  const [health, setHealth] = useState<Health | null>(null)
-  const [healthError, setHealthError] = useState<string | null>(null)
-  const [nodes, setNodes] = useState<NodeSummary[] | null>(null)
-  const [nodesError, setNodesError] = useState<string | null>(null)
-
-  useEffect(() => {
-    // One controller cancels both requests if the component unmounts
-    // (and in dev, when StrictMode runs this effect twice).
-    const controller = new AbortController()
-    const { signal } = controller
-
-    getJson<Health>('/api/health', signal)
-      .then(setHealth)
-      .catch(reportUnlessAborted(signal, setHealthError))
-
-    getJson<NodeSummary[]>('/api/cluster/nodes', signal)
-      .then(setNodes)
-      .catch(reportUnlessAborted(signal, setNodesError))
-
-    return () => controller.abort()
-  }, [])
+  // Each request is polled and tracked separately, so a failure in one doesn't
+  // hide the other: the API can be up (health OK) while the cluster is unreachable.
+  const health = usePolledJson<Health>('/api/health', POLL_MS)
+  const nodes = usePolledJson<NodeSummary[]>('/api/cluster/nodes', POLL_MS)
 
   return (
     <main>
       <h1>Homelab Control Center</h1>
-      {healthError && <p className="status error">API unreachable: {healthError}</p>}
-      {!healthError && !health && <p className="status">Checking API…</p>}
-      {health && <p className="status ok">API {health.status}</p>}
+      {health.error && <p className="status error">API unreachable: {health.error}</p>}
+      {!health.error && !health.data && <p className="status">Checking API…</p>}
+      {!health.error && health.data && <p className="status ok">API {health.data.status}</p>}
 
       <h2>Cluster nodes</h2>
-      {nodesError && <p className="status error">Couldn't load nodes: {nodesError}</p>}
-      {!nodesError && !nodes && <p className="status">Loading nodes…</p>}
-      {nodes?.length === 0 && <p className="status">The cluster reported no nodes.</p>}
-      {nodes && nodes.length > 0 && <NodeTable nodes={nodes} />}
+      {nodes.error && !nodes.data && (
+        <p className="status error">Couldn't load nodes: {nodes.error}</p>
+      )}
+      {/* After a failed refresh, keep showing the last good data, marked as stale. */}
+      {nodes.error && nodes.data && nodes.updatedAt && (
+        <p className="status error">
+          Couldn't refresh, showing data from {nodes.updatedAt.toLocaleTimeString()}: {nodes.error}
+        </p>
+      )}
+      {!nodes.error && !nodes.data && <p className="status">Loading nodes…</p>}
+      {nodes.data?.length === 0 && <p className="status">The cluster reported no nodes.</p>}
+      {nodes.data && nodes.data.length > 0 && nodes.updatedAt && (
+        <NodeTable nodes={nodes.data} asOf={nodes.updatedAt} />
+      )}
+      {!nodes.error && nodes.updatedAt && (
+        <p className="updated">Updated {nodes.updatedAt.toLocaleTimeString()}</p>
+      )}
     </main>
   )
-}
-
-// A cancelled fetch rejects with an AbortError. That's us cleaning up, not a
-// real failure, so don't show it.
-function reportUnlessAborted(signal: AbortSignal, setError: (message: string) => void) {
-  return (err: unknown) => {
-    if (signal.aborted) return
-    setError(err instanceof Error ? err.message : String(err))
-  }
 }
 
 export default App

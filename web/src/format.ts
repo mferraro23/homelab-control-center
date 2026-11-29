@@ -14,6 +14,18 @@ export function formatCores(cores: number): string {
   return Number.isInteger(cores) ? String(cores) : cores.toFixed(2)
 }
 
+// "45 s ago", "3 min ago", "2 h ago". `now` is passed in so the caller decides
+// when time is measured (each render), which keeps this function pure.
+export function formatAgo(iso: string, now: Date): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 1000))
+  if (seconds < 60) return `${seconds} s ago`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} h ago`
+  return `${Math.round(hours / 24)} days ago`
+}
+
 // "1.2 / 3.8 GiB (31%)". `used` is null when metrics-server didn't answer, so
 // show the capacity alone instead of pretending usage is 0.
 export function formatUsage(

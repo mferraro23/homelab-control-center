@@ -145,16 +145,88 @@ There's no cluster in Claude Code's cloud container, so I ran a **fake Kubernete
 
 A kubeconfig is just YAML saying "server is here, use this token." Pointing it somewhere else is a handy way to test anything that talks to Kubernetes.
 
-## What's left for you
+## Running it against the real cluster
 
-1. **Run it against the real cluster** (Phase 2's "done when"):
-   - Copy `/etc/rancher/k3s/k3s.yaml` from RP1 to `~/.kube/config` on your laptop.
-   - In that file, change `server: https://127.0.0.1:6443` to RP1's Tailscale IP (keep port 6443).
-   - `dotnet run --project api --launch-profile http` and `npm run dev --prefix web`, then open `http://localhost:5173`.
-   - k3s ships metrics-server by default, so usage numbers should appear. If they're "unavailable," check `kubectl top nodes`.
-   - Optionally run the explicit test: `dotnet test -- --filter-method "*GetNodesTest" --explicit on` (filtering selects the test, but xUnit v3 still skips `Explicit` tests unless `--explicit on` is passed).
-2. **Styling.** Paused here as you asked. `App.css` only has the Phase 1 styles. The table, the `Ready`/`NotReady`/`Unknown` status (a good candidate for colored badges), and maybe usage bars are all yours.
-3. **"Live" numbers.** The page fetches once on load. Real live updates are Phase 4 (SignalR). If you want something sooner, a `setInterval` refetch inside the effect is a fine stopgap. Remember to `clearInterval` in the cleanup.
+This is how Phase 2's "done when" was met on Nov 29:
+
+- Copy `/etc/rancher/k3s/k3s.yaml` from RP1 to `~/.kube/config` on your PC: `ssh -t rp1@rp1 "sudo cat /etc/rancher/k3s/k3s.yaml" | Out-File -Encoding ascii $HOME\.kube\config`. Then delete any `[sudo]` prompt line that ended up above `apiVersion: v1`.
+- Change `server: https://127.0.0.1:6443` to `https://192.168.50.103:6443`. That IP is in the API server's certificate; check with `openssl x509 ... -ext subjectAltName` on RP1. With RP1 as a Tailscale subnet router, the same address works away from home.
+- Check the connection: `dotnet test -- --filter-method "*GetNodesTest" --explicit on`. Filtering selects the test, but xUnit v3 still skips `Explicit` tests unless `--explicit on` is passed.
+- `dotnet run --project api --launch-profile http` and `npm run dev` (from `web/`), then open `http://localhost:5173`.
+
+This kubeconfig is only for development. Once the API runs in the cluster (Phase 3), it authenticates with its pod's ServiceAccount, and `BuildDefaultConfig()` picks that up automatically.
+
+---
+
+# Part 2: polling and node diagnostics
+
+The first real run showed rp3 as `Unknown`. Diagnosing it took `kubectl describe` and SSH (see the Log in `LEARNINGS.md`). Two additions make the dashboard more useful for that: it refreshes itself, and it says *why* a node is unhealthy.
+
+## 9. Polling: `usePolledJson` (`web/src/usePolledJson.ts`)
+
+A custom hook that fetches a URL now, then every 10 seconds:
+
+```ts
+const nodes = usePolledJson<NodeSummary[]>('/api/cluster/nodes', 10_000)
+// nodes.data, nodes.error, nodes.updatedAt
+```
+
+**What a custom hook is:** a function starting with `use` that calls other hooks (`useState`, `useEffect`). It lets the polling logic be written once and used for both `/api/health` and `/api/cluster/nodes`. `App.tsx` shrank as a result: the effect, the abort handling and the error states all moved into the hook.
+
+**Design choices:**
+
+| Choice | Why |
+| --- | --- |
+| `setTimeout` after each response, not `setInterval` | `setInterval` fires every 10 s whether or not the last request finished. If the cluster is slow, requests pile up. Scheduling the next poll after the response means there's never more than one in flight. |
+| Skip polls while the tab is hidden; poll immediately when it's shown | No point hitting the API for a tab nobody is looking at. The `visibilitychange` event triggers a fresh poll when you come back, so you never see old data. The `inFlight` flag stops that extra poll from overlapping one already running. |
+| Keep the last good data on error | If one refresh fails, a blank page would hide what you knew a moment ago. The page shows the old table with "Couldn't refresh, showing data from 4:36 PM: …". |
+| Cleanup aborts the fetch, clears the timer and removes the listener | Everything an effect starts, its cleanup must stop. Otherwise an unmounted component keeps polling forever. |
+
+**Why 10 seconds:** Kubernetes marks a node `Unknown` about 40 s after its heartbeats stop, so a 10 s poll shows that within seconds of Kubernetes knowing it.
+
+**Rows update in place:** each poll replaces the array, but the `key={node.name}` on each row lets React match old rows to new ones, so it only updates the cells whose text changed.
+
+**This is a stopgap.** In Phase 4, a `BackgroundService` polls the cluster *once* on the server and SignalR pushes changes to every open tab. Then this hook is deleted. With polling, five open tabs mean five times the requests; with SignalR, it doesn't matter how many tabs are open.
+
+**In dev you'll see two requests at load.** React StrictMode runs effects twice in development on purpose, to catch effects that don't clean up. The first request is aborted immediately. Production builds don't do this.
+
+## 10. Why a node is unhealthy: `StatusMessage` and `LastHeartbeat`
+
+Every node has a `Ready` condition, which the kubelet updates with each heartbeat. When heartbeats stop, the control plane flips it to `Unknown` and records why. That's the table you saw in `kubectl describe node rp3`:
+
+```
+Ready  Unknown  Sun, 29 Nov 2026 10:25:52  ...  NodeStatusUnknown  Kubelet stopped posting node status.
+```
+
+**API (`ClusterConnector.ToSummary`):** the `NodeSummary` record gained two fields:
+- `StatusMessage`: the condition's `Message` (or `Reason` if there's no message). It's `null` for Ready nodes, because "kubelet is posting ready status" is noise.
+- `LastHeartbeat`: the condition's `LastHeartbeatTime`, as a `DateTimeOffset`. The client library gives a `DateTime` with an unspecified kind; Kubernetes timestamps are UTC, so `DateTime.SpecifyKind(..., Utc)` says so explicitly. Otherwise it could be read as local time and be off by hours.
+
+**JSON has no date type:** `DateTimeOffset` is sent as an ISO 8601 string, like `"2026-11-29T15:25:52+00:00"`. That's why the TS type is `lastHeartbeat: string | null`, and the front end turns it into a `Date` with `new Date(iso)`.
+
+**UI (`NodeRow`):** under the status of an unhealthy node:
+
+> Unknown
+> Kubelet stopped posting node status. Last heartbeat 3 min ago.
+
+**Keeping render pure:** the first version called `new Date()` inside `NodeRow` to work out "3 min ago." The linter flagged it (`react(purity)`): a component should give the same output for the same props, and `new Date()` is different every time React happens to render. The fix passes `asOf`, the time the data was fetched, down from `App` → `NodeTable` → `NodeRow`. "3 min ago" is measured from the fetch, which is accurate to within one poll, and it updates when new data arrives.
+
+**Tests:** `ToSummary_ReadyNode_HasNoStatusMessage` and `ToSummary_UnhealthyNode_ExplainsWhyAndWhen`, using rp3's real message and heartbeat time.
+
+## How Part 2 was verified
+
+The fake Kubernetes API from Part 1, extended so that rp3 starts broken (`Unknown`, with the real message, last heartbeat 3 min ago) and a `POST /heal` fixes it. With a headless browser on the page:
+
+1. **Broken:** rp3 showed "Kubelet stopped posting node status. Last heartbeat 3 min ago."
+2. **Healed, no reload:** within one poll, rp3 changed to Ready with usage numbers. rp1's CPU number changed between polls too.
+3. **Cluster down:** "Couldn't refresh, showing data from 4:36:34 PM: An error occurred while retrieving node summaries." with the last table still visible.
+4. **Timing:** requests at 0, 10 015 and 20 075 ms, so evenly spaced with no overlap (plus the StrictMode duplicate at 0).
+
+## What's next
+
+1. **Styling** is yours. Hooks for it: `.node-problem` (the explanation under an unhealthy status) and `.updated` (the "Updated 4:36 PM" line). Status badges and usage bars remain good ideas.
+2. **Phase 3:** containerize and deploy to the cluster.
+3. **Alerts** (planned in `PLAN.md` under Phase 4): a `/api/cluster/health` endpoint that Uptime Kuma checks, sending a phone notification when a node goes unhealthy.
 
 ## Check yourself
 

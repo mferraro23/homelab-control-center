@@ -1,7 +1,7 @@
 import { type NodeSummary } from '../types/NodeSummary'
 import NodeRow from './NodeRow'
 
-function NodeTable({ nodes }: { nodes: NodeSummary[] }) {
+function NodeTable({ nodes, asOf }: { nodes: NodeSummary[]; asOf: Date }) {
   return (
     <table>
       <thead>
@@ -15,7 +15,7 @@ function NodeTable({ nodes }: { nodes: NodeSummary[] }) {
       <tbody>
         {/* key: React uses it to match rows between renders. Node names are unique in a cluster. */}
         {nodes.map((node) => (
-          <NodeRow key={node.name} node={node} />
+          <NodeRow key={node.name} node={node} asOf={asOf} />
         ))}
       </tbody>
     </table>

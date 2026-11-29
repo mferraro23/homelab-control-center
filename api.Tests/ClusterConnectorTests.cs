@@ -20,6 +20,31 @@ namespace api.Tests
         }
 
         [Fact]
+        public void ToSummary_ReadyNode_HasNoStatusMessage()
+        {
+            var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage: null);
+
+            Assert.Null(summary.StatusMessage);
+        }
+
+        [Fact]
+        public void ToSummary_UnhealthyNode_ExplainsWhyAndWhen()
+        {
+            // What rp3 looked like on Nov 29: heartbeats stopped, control plane marked it Unknown.
+            var heartbeat = new DateTime(2026, 11, 29, 15, 25, 52, DateTimeKind.Utc);
+            var node = GetTestNode("Unknown");
+            node.Status.Conditions[0].Reason = "NodeStatusUnknown";
+            node.Status.Conditions[0].Message = "Kubelet stopped posting node status.";
+            node.Status.Conditions[0].LastHeartbeatTime = heartbeat;
+
+            var summary = ClusterConnector.ToSummary(node, usage: null);
+
+            Assert.Equal("Unknown", summary.Status);
+            Assert.Equal("Kubelet stopped posting node status.", summary.StatusMessage);
+            Assert.Equal(new DateTimeOffset(heartbeat), summary.LastHeartbeat);
+        }
+
+        [Fact]
         public void ToSummary_WithoutUsage_LeavesUsageNull()
         {
             var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage: null);

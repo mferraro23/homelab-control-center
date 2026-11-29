@@ -178,6 +178,13 @@ Problems hit while building, newest first.
 
 ### Phase 2: Cluster nodes
 
+Full walkthrough of the front-end wiring: [`docs/phase-2-walkthrough.md`](docs/phase-2-walkthrough.md).
+
+- **JSON is camelCase, C# is PascalCase.** The front end read `node.Name` and failed to compile. ASP.NET Core's JSON web defaults serialize `Name` as `name`. TS types aren't checked at runtime, so a wrong *type* would have compiled and rendered `undefined`.
+- **`<tr>` straight inside `<main>` is invalid HTML.** Rows need a `<table>`/`<tbody>`. Split into `NodeTable` (table and headers) and `NodeRow` (one row).
+- **One shared `error` state mislabeled cluster failures as "API unreachable."** Health and nodes fail independently, so each got its own state.
+- **`logger.LogError(statusCode, detail)` silently dropped the exception.** The `int` converted to an `EventId`. Use `LogError(ex, "template {Name}", value)`.
+- **Testing without a cluster:** a kubeconfig pointed at a tiny fake HTTP server that returns node JSON exercises the real client end to end.
 - **`xunit` v2 is Legacy; moved to `xunit.v3`.** On the .NET 10 SDK, v3 failed with "Testing with VSTest target is no longer supported" until `global.json` opted `dotnet test` into Microsoft.Testing.Platform. The new analyzer (xUnit1051) then asked for `TestContext.Current.CancellationToken` to be passed to `GetAsync` and `ReadFromJsonAsync`.
 
 ### Phase 1: Local skeleton

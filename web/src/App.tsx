@@ -1,58 +1,59 @@
 import { useEffect, useState } from 'react'
-import { type NodeSummary } from '../types/NodeSummary'
-import NodeCard from '../components/NodeCard'
+import { getJson } from './api'
+import NodeTable from './components/NodeTable'
+import { type NodeSummary } from './types/NodeSummary'
 import './App.css'
 
 type Health = { status: string }
 
 function App() {
-    const [health, setHealth] = useState<Health | null>(null)
-    const [error, setError] = useState<string | null>(null)
+  // One state pair per request, so a failure in one doesn't hide the other:
+  // the API can be up (health OK) while the cluster is unreachable (nodes 502).
+  const [health, setHealth] = useState<Health | null>(null)
+  const [healthError, setHealthError] = useState<string | null>(null)
+  const [nodes, setNodes] = useState<NodeSummary[] | null>(null)
+  const [nodesError, setNodesError] = useState<string | null>(null)
 
-    const [nodes, setNodes] = useState<NodeSummary[] | null>(null)
+  useEffect(() => {
+    // One controller cancels both requests if the component unmounts
+    // (and in dev, when StrictMode runs this effect twice).
+    const controller = new AbortController()
+    const { signal } = controller
 
-    useEffect(() => {
-        const controller = new AbortController()
+    getJson<Health>('/api/health', signal)
+      .then(setHealth)
+      .catch(reportUnlessAborted(signal, setHealthError))
 
-        fetch('/api/health', { signal: controller.signal })
-            .then((res) => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                return res.json() as Promise<Health>
-            })
-            .then(setHealth)
-            .catch((err: unknown) => {
-                if (controller.signal.aborted) return
-                setError(err instanceof Error ? err.message : String(err))
-            })
+    getJson<NodeSummary[]>('/api/cluster/nodes', signal)
+      .then(setNodes)
+      .catch(reportUnlessAborted(signal, setNodesError))
 
+    return () => controller.abort()
+  }, [])
 
+  return (
+    <main>
+      <h1>Homelab Control Center</h1>
+      {healthError && <p className="status error">API unreachable: {healthError}</p>}
+      {!healthError && !health && <p className="status">Checking API…</p>}
+      {health && <p className="status ok">API {health.status}</p>}
 
-        fetch('/api/cluster/nodes', { signal: controller.signal })
-            .then((res) => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                return res.json() as Promise<NodeSummary[]>
-            })
-            .then(setNodes)
-            .catch((err: unknown) => {
-                if (controller.signal.aborted) return
-                setError(err instanceof Error ? err.message : String(err))
-            })
-
-        return () => controller.abort()
-    }, [])
-
-
-
-    return (
-        <main>
-            <h1>Homelab Control Center</h1>
-            {error && <p className="status error">API unreachable: {error}</p>}
-            {!error && !health && <p className="status">Checking API…</p>}
-            {health && <p className="status ok">API {health.status}</p>}
-            {!nodes && !error && <p className="status">Loading nodes…</p>}
-            {nodes && (nodes.map((node) => <NodeCard key={node.Name} node={node} />))}
+      <h2>Cluster nodes</h2>
+      {nodesError && <p className="status error">Couldn't load nodes: {nodesError}</p>}
+      {!nodesError && !nodes && <p className="status">Loading nodes…</p>}
+      {nodes?.length === 0 && <p className="status">The cluster reported no nodes.</p>}
+      {nodes && nodes.length > 0 && <NodeTable nodes={nodes} />}
     </main>
-    )
+  )
+}
+
+// A cancelled fetch rejects with an AbortError. That's us cleaning up, not a
+// real failure, so don't show it.
+function reportUnlessAborted(signal: AbortSignal, setError: (message: string) => void) {
+  return (err: unknown) => {
+    if (signal.aborted) return
+    setError(err instanceof Error ? err.message : String(err))
+  }
 }
 
 export default App

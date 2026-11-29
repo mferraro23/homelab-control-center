@@ -1,0 +1,177 @@
+# Phase 2 walkthrough: connecting the front end to the node data
+
+What Claude Code changed to finish Phase 2's wiring, why each change was made, and how to check it yourself. Styling is left for you on purpose: the page is plain HTML with a `<table>`, ready for CSS.
+
+## Where things stood
+
+The API side was done: `ClusterConnector`, the `NodeSummary` record and `GET /api/cluster/nodes` all worked. On the front end, `App.tsx` fetched the nodes and `NodeCard` was meant to render each one, but `npm run build` failed with eight errors:
+
+```
+components/NodeCard.tsx(6,17): error TS2551: Property 'Name' does not exist on type 'NodeSummary'. Did you mean 'name'?
+...
+```
+
+## The changes, one at a time
+
+### 1. Property names: C# PascalCase becomes JSON camelCase
+
+**Problem:** `NodeCard.tsx` read `node.Name`, `node.CpuCores` and so on. The C# record says `Name`, but the JSON the browser receives says `name`:
+
+```json
+[{"name":"rp1","status":"Ready","cpuCores":4,"cpuUsedCores":0.41,"memoryBytes":8241737728,"memoryUsedBytes":3198418944}]
+```
+
+**Why:** ASP.NET Core serializes with `System.Text.Json` using its *web defaults* (`JsonSerializerDefaults.Web`), and those turn property names into camelCase. C# convention and JavaScript convention both get what they expect, and the conversion happens at the boundary.
+
+**Fix:** use the camelCase names everywhere in TypeScript. Your `web/types/NodeSummary.ts` was already right; only the component and the `key` in `App.tsx` were wrong.
+
+**Key idea:** TypeScript types exist only at compile time. `res.json() as Promise<NodeSummary[]>` is a *promise you make to the compiler*, not a check. If the type had been wrong instead of the component, everything would have compiled and you'd see `undefined` on screen. The type file is a contract you keep in sync with the C# record by hand. (Later, tools like NSwag or OpenAPI codegen can generate it from the API.)
+
+**Try it:** run the API, open `http://localhost:5080/api/cluster/nodes` in a browser and look at the property names.
+
+### 2. Files moved into `web/src/`
+
+**Moved:** `web/types/NodeSummary.ts` to `web/src/types/` and `web/components/NodeCard.tsx` to `web/src/components/NodeRow.tsx` (done with `git mv`, so Git keeps the file history).
+
+**Why:** `web/tsconfig.app.json` has `"include": ["src"]`. Files outside `src` were only type-checked because `App.tsx` happened to import them, and Vite's convention is that all app code lives under `src/`. The plan's repo layout also puts it there.
+
+### 3. `NodeCard` became `NodeRow` plus a new `NodeTable`
+
+**Problem:** `NodeCard` returned a `<tr>`, and `App.tsx` rendered those rows directly inside `<main>`. A `<tr>` is only valid inside a `<table>` (in a `<thead>`, `<tbody>` or `<tfoot>`). Browsers "repair" invalid HTML in unpredictable ways, often by throwing the row tags away, so the cells run together as plain text. React also logs a warning in dev (`<tr> cannot be a child of <main>`).
+
+**Fix:**
+
+- `web/src/components/NodeTable.tsx` renders `<table>`, a `<thead>` with column headers (`<th scope="col">`, so screen readers know each header labels a column), and a `<tbody>` that maps nodes to rows.
+- The row component was renamed `NodeRow`, because a component returning a table row isn't a "card." Its name now says what it renders.
+
+**Table or cards?** The plan says "show each node as a card." You'd started with a table, so I kept that structure. If you want cards, that's a styling-phase decision: swap `NodeTable` for a grid of `<article>` elements. The data flow doesn't change.
+
+**`key={node.name}`:** React uses `key` to match list items between renders, so it can update a row in place instead of rebuilding it. It has to be stable and unique among siblings. Node names are unique in a cluster, so they're a perfect key. (An array index is a bad key once items can be added, removed or reordered: the keys shift and React updates the wrong rows.)
+
+### 4. A shared `getJson` helper (`web/src/api.ts`)
+
+**Problem:** the two `fetch` chains in `App.tsx` were copy-pasted, and both turned any error into `HTTP 502` and nothing more, even though the API sends a helpful message.
+
+**Fix:** one function, `getJson<T>(url, signal)`:
+
+1. Calls `fetch`, passing the `AbortSignal` through.
+2. If `res.ok` is false (status not 2xx), it throws an `Error` with the best message available.
+3. Otherwise it parses the JSON as `T`.
+
+**Where the message comes from:** `Results.Problem(...)` in `Program.cs` sends a **ProblemDetails** body (an RFC 9457 standard) with `Content-Type: application/problem+json`:
+
+```json
+{ "type": "...", "title": "Node Cluster Unreachable", "status": 502, "detail": "An error occurred while retrieving node summaries." }
+```
+
+The helper reads `detail`, then `title`, then falls back to `HTTP 502`. It only parses the body when the content type is `application/problem+json`. When the API is *down*, the 500 comes from Vite's proxy, not from our API, and has no problem body (see "Proxy failure vs. CORS failure" in `LEARNINGS.md`).
+
+**`<T>` (a generic):** the caller says what shape to expect, as in `getJson<NodeSummary[]>(...)`, and the return type follows. It's the same idea as `List<T>` in C#.
+
+### 5. Separate error state for health and nodes
+
+**Problem:** one `error` state was shared by both requests. If the cluster was unreachable, the nodes request failed, `error` was set, and the page said **"API unreachable"** even though the API was fine and `/api/health` returned OK. The two requests can fail independently, so they need independent state.
+
+**Fix:** `App.tsx` now has `healthError` and `nodesError`. Each section shows its own loading, error, empty and data states:
+
+| State | Health section | Nodes section |
+| --- | --- | --- |
+| Loading | "Checking API…" | "Loading nodes…" |
+| Error | "API unreachable: …" | "Couldn't load nodes: …" |
+| Empty | n/a | "The cluster reported no nodes." |
+| Data | "API OK" | the table |
+
+The empty case matters because `[]` is truthy in JavaScript. Before, an empty array would render nothing at all, with no message.
+
+**`reportUnlessAborted`:** when the component unmounts, or when React StrictMode runs the effect twice in dev, the cleanup calls `controller.abort()`. Aborted fetches reject with an `AbortError`. That's our own cleanup, not a failure, so the helper ignores errors once `signal.aborted` is true. This is the same check you already had, now in one place.
+
+### 6. Formatting numbers (`web/src/format.ts`)
+
+**Problem:** the raw numbers aren't readable. Memory arrives in bytes (`8241737728`). CPU usage arrives as fractional cores (`0.412345678`, meaning 41% of *one* core).
+
+**Fix:** three small pure functions:
+
+- `formatGiB(bytes)` divides by 1024³ and gives `7.7 GiB`. (GiB = 1024³ bytes. Kubernetes reports memory in binary units like `Ki`, so GiB is the honest unit here.)
+- `formatCores(cores)` shows whole numbers as-is (`4`) and fractions to 2 decimals (`0.41`).
+- `formatUsage(used, total, format)` gives `3.0 GiB / 7.7 GiB (39%)`. When `used` is `null`, it shows `7.7 GiB (usage unavailable)`.
+
+**Why `null` and not 0:** the API returns `null` usage when metrics-server didn't answer, or had no data for that node yet. Showing `0%` would claim the node is idle, which is false. Showing "unavailable" is honest. This is why the C# record uses `decimal?` and the TS type uses `number | null`.
+
+**Why format in the UI and not the API:** the API reports facts in base units, and each UI decides how to show them. A future phone widget might want MB, or a gauge.
+
+### 7. API: fixed the 401/403 log line (`api/Program.cs`)
+
+**Problem:** in the `HttpOperationException` catch, `logger.LogError(statusCode, detail)` compiled, but not the way it reads. The first parameter of that overload is an `EventId`, and `int` converts to `EventId` implicitly. So the log got event ID 401 and the message, and **the exception itself (stack trace, response) was dropped**. `statusCode` was also computed but never used in the response.
+
+**Fix:**
+
+```csharp
+var reason = ex.Response.StatusCode switch
+{
+    HttpStatusCode.Unauthorized => "Kubernetes rejected our credentials (401). ...",
+    HttpStatusCode.Forbidden => "Kubernetes denied access (403). ...",
+    _ => $"Kubernetes returned HTTP {(int)ex.Response.StatusCode}."
+};
+logger.LogError(ex, "Error retrieving node summaries: {Reason}", reason);
+```
+
+- A `switch` expression replaces the nested ternaries.
+- `LogError(ex, ...)` puts the exception first, so the stack trace is logged.
+- `{Reason}` is a **message template**, not string interpolation. The logger stores `Reason` as a named field, which you can search and filter on in structured logging tools. Don't use `$"..."` in log calls.
+- The response stays a **502 Bad Gateway** on purpose. The browser's request was fine; *our upstream* (Kubernetes) refused *us*. A 401 would tell the browser that *it* needs to log in, which is wrong. The specific reason goes to the log, where the owner can see it, not to the client.
+
+**Not changed:** `GetKubernetesNodesMetricsAsync()` in `ClusterConnector` doesn't receive the `CancellationToken`. That's a library limit (the extension method in KubernetesClient 21 takes no token), not a bug in your code.
+
+### 8. New tests
+
+`api.Tests/ClusterConnectorTests.cs` (unit tests, no app started):
+
+- `ToSummary_WithoutUsage_LeavesUsageNull`: capacity `"4Gi"` becomes 4·1024³ bytes, and usage stays `null`.
+- `ToSummary_WithUsage_ConvertsQuantities`: metrics-server reports CPU in **nanocores** (`250000000n` = 0.25 cores) and memory in `Ki`. This proves `ResourceQuantity.ToDecimal()` converts both to base units.
+
+`api.Tests/ClusterNodesEndpointTests.cs` (an integration test, so it starts the app):
+
+- `Nodes_ClusterUnreachable_Returns502Problem` uses `factory.WithWebHostBuilder(... ConfigureTestServices(...))` to replace the registered `IKubernetes` with one pointed at `http://127.0.0.1:1`, where nothing listens. The connection is refused, which is the same failure you get when Tailscale is down, and the test asserts a `502` with an `application/problem+json` body titled `Node Cluster Unreachable`. This is the "customized copy of the shared app" pattern from `LEARNINGS.md` section 3. The last registration of a service wins, which is why adding a second `IKubernetes` replaces the first.
+
+Result: `total: 8, succeeded: 7, skipped: 1` (the skipped one is your explicit real-cluster test).
+
+## How it was verified
+
+There's no cluster in Claude Code's cloud container, so I ran a **fake Kubernetes API**: a 20-line Node server that answers `/api/v1/nodes` and `/apis/metrics.k8s.io/v1beta1/nodes` with JSON shaped like three Pis. A throwaway kubeconfig pointed at it, and the real API, Vite and a headless browser ran on top. Three scenarios:
+
+1. **Healthy:** rp1 and rp2 showed CPU and memory usage. rp3 (no metrics, status `Unknown`) showed "usage unavailable."
+2. **Cluster down** (fake server stopped): "API OK" still showed, and the nodes section said "Couldn't load nodes: An error occurred while retrieving node summaries." The API log showed `HttpRequestException: Connection refused`.
+3. **metrics-server down** (metrics endpoint returns 503): all nodes were listed with usage `null`. The API logged `Node metrics unavailable; returning nodes without usage`.
+
+A kubeconfig is just YAML saying "server is here, use this token." Pointing it somewhere else is a handy way to test anything that talks to Kubernetes.
+
+## What's left for you
+
+1. **Run it against the real cluster** (Phase 2's "done when"):
+   - Copy `/etc/rancher/k3s/k3s.yaml` from RP1 to `~/.kube/config` on your laptop.
+   - In that file, change `server: https://127.0.0.1:6443` to RP1's Tailscale IP (keep port 6443).
+   - `dotnet run --project api --launch-profile http` and `npm run dev --prefix web`, then open `http://localhost:5173`.
+   - k3s ships metrics-server by default, so usage numbers should appear. If they're "unavailable," check `kubectl top nodes`.
+   - Optionally run the explicit test: `dotnet test -- --filter-method "*GetNodesTest"` (with Microsoft.Testing.Platform, explicit tests run only when filtered to).
+2. **Styling.** Paused here as you asked. `App.css` only has the Phase 1 styles. The table, the `Ready`/`NotReady`/`Unknown` status (a good candidate for colored badges), and maybe usage bars are all yours.
+3. **"Live" numbers.** The page fetches once on load. Real live updates are Phase 4 (SignalR). If you want something sooner, a `setInterval` refetch inside the effect is a fine stopgap. Remember to `clearInterval` in the cleanup.
+
+## Check yourself
+
+<details>
+<summary>The C# record has <code>CpuUsedCores</code>. You write <code>node.CpuUsedCores</code> in TS, and the TS type <em>also</em> says <code>CpuUsedCores</code>. Does it compile? What shows on screen?</summary>
+
+It compiles, because the type and the code agree, and TypeScript never sees the real JSON. On screen you get nothing: the JSON key is `cpuUsedCores`, so `node.CpuUsedCores` is `undefined`, which React renders as empty. Types describe what you *expect*; they don't check what *arrives*.
+</details>
+
+<details>
+<summary>Kubernetes returns 403 to our API. What status does the browser get, and why not 403?</summary>
+
+502. The browser's request to our API was fine; our API's request to Kubernetes was refused. Passing 403 through would tell the browser it lacks permission, which isn't true, and it would leak details about the backend. The real reason is logged server-side.
+</details>
+
+<details>
+<summary>Why does <code>NodeRow</code> show "usage unavailable" instead of 0% when <code>cpuUsedCores</code> is <code>null</code>?</summary>
+
+`null` means "we don't know" (metrics-server didn't answer or had no data for the node). 0% would be a false claim that the node is idle. Keeping `null` distinct from 0, from the C# `decimal?` through the TS `number | null`, is what makes the honest display possible.
+</details>

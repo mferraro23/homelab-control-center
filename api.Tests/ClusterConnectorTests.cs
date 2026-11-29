@@ -19,6 +19,37 @@ namespace api.Tests
             Assert.Equal(expected, summary.Status);
         }
 
+        [Fact]
+        public void ToSummary_WithoutUsage_LeavesUsageNull()
+        {
+            var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage: null);
+
+            Assert.Equal(4m, summary.CpuCores);
+            Assert.Equal(4m * 1024 * 1024 * 1024, summary.MemoryBytes);
+            Assert.Null(summary.CpuUsedCores);
+            Assert.Null(summary.MemoryUsedBytes);
+        }
+
+        [Fact]
+        public void ToSummary_WithUsage_ConvertsQuantities()
+        {
+            // metrics-server reports CPU in nanocores ("n") and memory in Ki.
+            var usage = new NodeMetrics
+            {
+                Metadata = new V1ObjectMeta { Name = "rp1" },
+                Usage = new Dictionary<string, ResourceQuantity>
+                {
+                    ["cpu"] = new ResourceQuantity("250000000n"),
+                    ["memory"] = new ResourceQuantity("1048576Ki"),
+                },
+            };
+
+            var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage);
+
+            Assert.Equal(0.25m, summary.CpuUsedCores);
+            Assert.Equal(1024m * 1024 * 1024, summary.MemoryUsedBytes);
+        }
+
         [Fact(Explicit = true)]
         private static async Task GetNodesTest()
         {

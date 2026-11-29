@@ -189,6 +189,8 @@ It should answer `192.168.50.103`. If it doesn't, your PC may not be using Pi-ho
 
 ### 9. Done when
 
+(Next: HTTPS for `dash.lan`, `kuma.lan` and `home.lan` in [`https-guide.md`](https-guide.md). It also unlocks the tablet's Keep screen awake setting.)
+
 - `http://dash.lan` shows your four nodes on your PC **and your phone**.
 - The wall tablet opens `http://dash.lan/?layout=board`.
 - Homepage shows a **Homelab Control Center** tile (change `gethomepage.dev/group` in `deploy/ingress.yaml` to match your other tiles' group).

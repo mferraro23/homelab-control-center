@@ -1,12 +1,19 @@
-# Routes http://dash.lan to the Service. Traefik (k3s's built-in ingress
-# controller) reads this and starts forwarding requests whose Host header is dash.lan.
-# Pi-hole still needs a local DNS record so dash.lan resolves to the cluster.
+# Routes dash.lan to the Service. Traefik (k3s's built-in ingress controller)
+# reads this and forwards requests whose Host header is dash.lan.
+# Pi-hole has a local DNS record so dash.lan resolves to the cluster.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: homelab-control-center
   namespace: dashboard
   annotations:
+    # HTTPS: cert-manager sees this, asks the lan-ca issuer (cluster/cert-manager/
+    # lan-ca.yaml) for a certificate for every host under `tls:` below, stores it
+    # in the named Secret, and renews it before it expires. Traefik serves it on 443.
+    cert-manager.io/cluster-issuer: lan-ca
+    # Send plain-HTTP visitors to HTTPS (Middleware in redirect-https.yaml).
+    # The format is <namespace>-<middleware name>@kubernetescrd.
+    traefik.ingress.kubernetes.io/router.middlewares: dashboard-redirect-https@kubernetescrd
     # Homepage reads these and adds a tile for the dashboard automatically.
     # Change the group to match the one your other apps use.
     gethomepage.dev/enabled: "true"
@@ -14,8 +21,13 @@ metadata:
     gethomepage.dev/description: Cluster nodes and services
     gethomepage.dev/group: Homelab
     gethomepage.dev/icon: mdi-view-dashboard
+    gethomepage.dev/href: https://dash.lan
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - dash.lan
+      secretName: dash-lan-tls # created and renewed by cert-manager
   rules:
     - host: dash.lan
       http:

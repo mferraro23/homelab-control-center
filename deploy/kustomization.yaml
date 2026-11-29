@@ -12,6 +12,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - redirect-https.yaml
 
 # The image version to run, in one place. This overrides the tag written in
 # deployment.yaml. Phase 5's CI updates newTag to each commit's SHA, and

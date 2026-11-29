@@ -58,9 +58,19 @@ namespace api.Connectors
                 StatusMessage: status == "Ready" ? null : ready?.Message ?? ready?.Reason,
                 LastHeartbeat: ready?.LastHeartbeatTime is { } heartbeat
                     ? new DateTimeOffset(DateTime.SpecifyKind(heartbeat, DateTimeKind.Utc))
-                    : null
+                    : null,
+                // Roles are labels like "node-role.kubernetes.io/control-plane=true".
+                // The role name is the part after the slash.
+                Roles: (node.Metadata.Labels ?? new Dictionary<string, string>())
+                    .Keys
+                    .Where(key => key.StartsWith(RoleLabelPrefix, StringComparison.Ordinal))
+                    .Select(key => key[RoleLabelPrefix.Length..])
+                    .Order()
+                    .ToList()
             );
         }
+
+        private const string RoleLabelPrefix = "node-role.kubernetes.io/";
     }
 
     public record NodeSummary(
@@ -71,5 +81,6 @@ namespace api.Connectors
         decimal MemoryBytes,
         decimal? MemoryUsedBytes,
         string? StatusMessage,
-        DateTimeOffset? LastHeartbeat);
+        DateTimeOffset? LastHeartbeat,
+        IReadOnlyList<string> Roles);
 }

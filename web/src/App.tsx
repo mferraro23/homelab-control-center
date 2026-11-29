@@ -1,96 +1,74 @@
-import IssueIcon from './components/IssueIcon'
-import NodeGrid from './components/NodeGrid'
+import { useEffect, useState } from 'react'
+import Sidebar from './components/Sidebar'
+import { useSettings } from './settings'
 import { type NodeSummary } from './types/NodeSummary'
 import { usePolledJson } from './usePolledJson'
+import { useWakeLock } from './useWakeLock'
+import ClusterPage from './views/ClusterPage'
+import SettingsPage from './views/SettingsPage'
+import StatusBoard from './views/StatusBoard'
+import { type Health } from './views/types'
+import '@fontsource-variable/inter'
+import '@fontsource/jetbrains-mono/300.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/500.css'
 import './App.css'
 
-type Health = { status: string }
-
-// How often to refresh. 10 s is "live enough" for a homelab: a node is marked
-// Unknown about 40 s after it stops checking in, so you'll see it within a poll.
-const POLL_MS = 10_000
-
 function App() {
-  // Each request is polled and tracked separately, so a failure in one doesn't
-  // hide the other: the API can be up (health OK) while the cluster is unreachable.
-  const health = usePolledJson<Health>('/api/health', POLL_MS)
-  const nodes = usePolledJson<NodeSummary[]>('/api/cluster/nodes', POLL_MS)
+  const { settings, effectiveLayout, layoutLockedByUrl, update, reset } = useSettings()
+  const route = useHashRoute()
 
-  const readyCount = nodes.data?.filter((node) => node.status === 'Ready').length ?? 0
+  // Polling lives here, above the views, so switching pages or layouts keeps
+  // the data instead of starting from "Loading…" again.
+  const pollMs = settings.refreshSeconds * 1000
+  const health = usePolledJson<Health>('/api/health', pollMs)
+  const nodes = usePolledJson<NodeSummary[]>('/api/cluster/nodes', pollMs)
+  const wakeLockHeld = useWakeLock(settings.keepAwake)
+
+  if (route === 'settings') {
+    return (
+      <AdminShell active="settings">
+        <SettingsPage
+          settings={settings}
+          layoutLockedByUrl={layoutLockedByUrl}
+          wakeLockHeld={wakeLockHeld}
+          update={update}
+          reset={reset}
+        />
+      </AdminShell>
+    )
+  }
+
+  if (effectiveLayout === 'board') {
+    return <StatusBoard health={health} nodes={nodes} clock={settings.clock} />
+  }
 
   return (
-    <main className="page">
-      <header className="page-header">
-        <h1>Homelab Control Center</h1>
-        <ApiStatus health={health.data} error={health.error} />
-      </header>
-
-      <section aria-labelledby="nodes-heading">
-        <div className="section-header">
-          <h2 id="nodes-heading">Cluster nodes</h2>
-          {nodes.data && nodes.updatedAt && (
-            <span className="section-meta">
-              <span>
-                {readyCount} of {nodes.data.length} ready
-              </span>
-              <span aria-hidden="true">·</span>
-              {/* After a failed refresh, keep the last good data on screen, marked as stale. */}
-              <span className={nodes.error ? 'stale' : undefined}>
-                {nodes.error ? 'Stale since ' : 'Updated '}
-                {nodes.updatedAt.toLocaleTimeString()}
-              </span>
-              {nodes.error && (
-                <IssueIcon
-                  label="Why the node data is stale"
-                  message={`Couldn't refresh: ${nodes.error}`}
-                />
-              )}
-            </span>
-          )}
-        </div>
-
-        {!nodes.data && nodes.error && (
-          <p className="placeholder">
-            Nodes unavailable
-            <IssueIcon label="Why nodes are unavailable" message={nodes.error} align="center" />
-          </p>
-        )}
-        {!nodes.data && !nodes.error && <p className="placeholder">Loading nodes…</p>}
-        {nodes.data?.length === 0 && <p className="placeholder">The cluster reported no nodes.</p>}
-        {nodes.data && nodes.data.length > 0 && nodes.updatedAt && (
-          <NodeGrid nodes={nodes.data} asOf={nodes.updatedAt} />
-        )}
-      </section>
-    </main>
+    <AdminShell active="cluster">
+      <ClusterPage health={health} nodes={nodes} />
+    </AdminShell>
   )
 }
 
-// The API's own health, as a pill in the header: green when OK, orange with
-// a "!" (click for the reason) when unreachable, grey while checking.
-function ApiStatus({ health, error }: { health: Health | null; error: string | null }) {
-  if (error) {
-    return (
-      <span className="pill pill-warn">
-        <span className="dot" aria-hidden="true" />
-        API unreachable
-        <IssueIcon label="Why the API is unreachable" message={error} />
-      </span>
-    )
-  }
-  if (!health) {
-    return (
-      <span className="pill">
-        <span className="dot" aria-hidden="true" />
-        Checking API…
-      </span>
-    )
-  }
+function AdminShell({ active, children }: { active: 'cluster' | 'settings'; children: React.ReactNode }) {
   return (
-    <span className="pill pill-ok">
-      <span className="dot" aria-hidden="true" />
-      API {health.status}
-    </span>
+    <div className="shell">
+      <Sidebar active={active} />
+      <main className="content">{children}</main>
+    </div>
   )
+}
+
+// Two pages don't need a router library: the part of the URL after "#" picks
+// the page, and the browser's back button works for free.
+function useHashRoute(): 'cluster' | 'settings' {
+  const [hash, setHash] = useState(() => window.location.hash)
+  useEffect(() => {
+    const onHashChange = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+  return hash === '#/settings' ? 'settings' : 'cluster'
 }
 
 export default App

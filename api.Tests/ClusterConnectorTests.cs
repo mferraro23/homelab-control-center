@@ -45,6 +45,30 @@ namespace api.Tests
         }
 
         [Fact]
+        public void ToSummary_ReadsRolesFromLabels()
+        {
+            var node = GetTestNode("True");
+            node.Metadata.Labels = new Dictionary<string, string>
+            {
+                ["node-role.kubernetes.io/control-plane"] = "true",
+                ["node-role.kubernetes.io/master"] = "true",
+                ["kubernetes.io/arch"] = "arm64", // not a role
+            };
+
+            var summary = ClusterConnector.ToSummary(node, usage: null);
+
+            Assert.Equal(["control-plane", "master"], summary.Roles);
+        }
+
+        [Fact]
+        public void ToSummary_NoLabels_HasNoRoles()
+        {
+            var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage: null);
+
+            Assert.Empty(summary.Roles);
+        }
+
+        [Fact]
         public void ToSummary_WithoutUsage_LeavesUsageNull()
         {
             var summary = ClusterConnector.ToSummary(GetTestNode("True"), usage: null);

@@ -9,4 +9,5 @@ export type NodeSummary = {
 	memoryUsedBytes: number | null;
 	statusMessage: string | null; // why the node isn't Ready; null when it is
 	lastHeartbeat: string | null; // ISO 8601 timestamp (JSON has no date type)
+	roles: string[]; // e.g. ["control-plane", "master"]; empty for workers
 };

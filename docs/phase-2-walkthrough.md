@@ -270,9 +270,76 @@ Against the fake cluster (four nodes: rp3 Unknown, rp2 at 80%+, rp4 at 95% memor
 - **Cluster down:** cards stay, the header reads "Stale since …" with a "!" explaining why.
 - **API down:** the pill turns orange "API unreachable" with a "!".
 
+---
+
+# Part 4: redesign and settings
+
+The card design from Part 3 looked like generic AI output: a rounded box with a shadow around everything, pills, and the default palette. The redesign follows Tailscale's admin console instead: neutral greys, one blue accent, thin divider lines instead of boxes, small uppercase column labels, and colour used **only for status**. Three directions were mocked up and rendered for a wall tablet and a phone; you picked **A (admin table)** as the default, with **C (status board)** available from a new settings page for the wall tablet.
+
+> **Lesson on asking for design:** "make it clean and professional" gets you the average. What worked: a reference screenshot (Tailscale), a constraint ("no cards"), and the context ("a wall-mounted tablet, but also phone and laptop"), followed by choosing between rendered options.
+
+## 16. Two layouts, one data source
+
+```
+App
+├── useSettings()             ← which layout, theme, refresh rate…
+├── usePolledJson(health)     ← polling lives here, ABOVE the views
+├── usePolledJson(nodes)
+├── useWakeLock()
+└── route?  #/settings → AdminShell + SettingsPage
+            layout=board → StatusBoard          (C)
+            otherwise    → AdminShell + ClusterPage (A)
+```
+
+The data is fetched in `App` and passed down. Switching layouts or pages swaps the *view* but keeps the data, so there's no "Loading…" flash. Shared pieces live outside the views: `cluster.ts` (ready count, cluster-wide usage, role names, sort order), `Meter` (the thin bar), `IssueIcon`, and `ApiState`/`NodesState` (exported from `ClusterPage` and reused by the board).
+
+- **`views/ClusterPage.tsx` (A):** a real `<table>`. A node with a problem gets a tinted row, an orange "Not reporting" status and a "!". "Last seen" says "Now" for Ready nodes. The Ready condition's own heartbeat can lag by up to 5 minutes on a healthy node (the kubelet only rewrites it when something changes), so a time there would look alarming for no reason. On phones the table turns into stacked rows with CSS alone (`display: grid` on `<tr>`).
+- **`views/StatusBoard.tsx` (C):** a left column with a live `Clock`, cluster totals and a **Needs attention** list, plus a compact node list on the right. On a wall display nobody taps a "!", so problems are written out in full in Needs attention.
+- **`components/Clock.tsx`** has its own `useState` and `setInterval`, so its ticking re-renders only the clock, not the whole page. It uses `Intl.DateTimeFormat(...).formatToParts()` so "PM" can be styled smaller than the digits.
+- **Roles:** the API now sends `Roles`, read from labels like `node-role.kubernetes.io/control-plane`. k3s also adds the legacy `master` label, so the UI hides `master` when `control-plane` is present.
+- **Sorting:** `byName()` sorts with `localeCompare(..., { numeric: true })`, so `rp10` would come after `rp9` rather than after `rp1`.
+
+## 17. Settings (`web/src/settings.ts`, `views/SettingsPage.tsx`)
+
+**Saved per device, in `localStorage`.** The wall tablet wants the board while your laptop wants the table, so these aren't account settings and don't belong on the API. Reading is defensive: `localStorage` can throw (private windows) and can contain anything. Each value is checked against an allowed list, and anything unrecognised falls back to the default.
+
+**`?layout=board` in the address overrides the saved layout.** Kiosk browsers sometimes wipe storage, but a bookmarked URL survives. The settings page shows the exact URL to bookmark, and warns when the URL is overriding your choice.
+
+| Setting | Options | Notes |
+| --- | --- | --- |
+| Layout | Admin table / Status board | |
+| Theme | Dark / Light / System | Sets `<html data-theme="…">`. The CSS defines tokens for `dark` and `light`, and for `system` inside `@media (prefers-color-scheme: light)`. |
+| Clock | 12-hour / 24-hour | Board only |
+| Refresh every | 5 s / 10 s / 30 s / 1 min | Changing it restarts the polling effect, because `intervalMs` is in its dependency list. |
+| Keep screen awake | on / off | Screen Wake Lock API, see below |
+
+**Pages without a router:** `useHashRoute()` reads `window.location.hash` and listens for `hashchange`. `#/settings` shows settings; anything else shows the dashboard. Two pages don't justify a router library, and the back button works for free.
+
+**Accessible controls from native elements:**
+- The segmented buttons are real `<input type="radio">`s, hidden but still focusable, inside `<label>`s. Arrow keys move between options, and screen readers announce "Layout, radio group". The hidden radio fills its label (`position: absolute; inset: 0` inside a `position: relative` label) so it stays in the right place.
+- The toggle is `<input type="checkbox" role="switch">`, styled with `appearance: none`.
+- Each setting's title has an id from `useId()`, which labels its control through `aria-labelledby`.
+
+## 18. Keep screen awake (`web/src/useWakeLock.ts`)
+
+`navigator.wakeLock.request('screen')` stops the display from sleeping. Three details:
+- **Secure pages only.** Browsers offer it over HTTPS or on `localhost`, not on `http://dash.lan`. The setting is disabled with an explanation until the Phase 3 HTTPS add-on.
+- **The browser drops the lock whenever the page is hidden** (another app, screen off), so the hook asks again on `visibilitychange`.
+- **Cleanup releases it,** and a `cancelled` flag covers the case where the setting is turned off while a request is still pending.
+
+## 19. Fonts are bundled, not fetched
+
+Inter and JetBrains Mono come from the `@fontsource-variable/inter` and `@fontsource/jetbrains-mono` npm packages. Vite copies the font files into the build, so the dashboard never calls Google Fonts. It's LAN-only, and Google shouldn't see every time your wall tablet reloads.
+
+## Bugs caught by the renders
+
+- **A `<td>` with `display: flex` stops being a table cell.** Its borders and row heights broke. The flex layout moved to a `<div>` inside the cell.
+- **`white-space: nowrap` is inherited.** Added to stop "Not reporting" wrapping, it also stopped the "!" bubble's message wrapping, so the text ran out of the box. The bubble now sets `white-space: normal`.
+- **"API · API connected"** on the board: `ApiState` got a `short` option for places where a label already says "API".
+
 ## What's next
 
-1. **Phase 3:** containerize and deploy to the cluster.
+1. **Phase 3:** containerize and deploy to the cluster. Then bookmark `https://dash.lan/?layout=board` on the wall tablet.
 2. **Alerts** (planned in `PLAN.md` under Phase 4): a `/api/cluster/health` endpoint that Uptime Kuma checks, sending a phone notification when a node goes unhealthy.
 
 ## Check yourself

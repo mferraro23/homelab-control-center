@@ -1,70 +1,91 @@
-/* ---------- Design tokens ----------
-   Every colour is a variable, defined once for light mode and once for dark.
-   Components only use the variables, so dark mode needs no per-component CSS. */
+/* ============================================================
+   Design tokens
+   Neutral greys, one blue accent, and colour only for status.
+   Dark is the default; [data-theme] on <html> (set from Settings) switches it.
+   ============================================================ */
 
-:root {
-  color-scheme: light dark;
-
-  --bg: #f4f5f7;
-  --surface: #ffffff;
-  --border: #e1e4e9;
-  --text: #15181c;
-  --muted: #5e6772;
-  --track: #e7eaee;
-  --accent: #2563eb; /* usage bars */
-
-  --ok: #16a34a; /* dots */
-  --ok-text: #15803d; /* text on --ok-soft, dark enough for 4.5:1 contrast */
-  --ok-soft: #dcfce7;
-  --warn: #d97706;
-  --warn-text: #b45309;
-  --warn-soft: #fef3c7;
-  --warn-on: #ffffff; /* the "!" on an orange circle */
-  --bad: #dc2626;
-  --bad-text: #b91c1c;
-  --bad-soft: #fee2e2;
-  --neutral: #8a929c;
-  --neutral-text: #4b5563;
-  --neutral-soft: #eceef1;
-
-  --radius: 12px;
-  --shadow: 0 1px 2px rgb(16 24 40 / 6%);
-  --popover-shadow: 0 8px 24px rgb(16 24 40 / 14%);
-
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1c1c1c;
+  --bg-sunken: #171717;
+  --bg-raised: #262626; /* popovers, hovered and selected items */
+  --line: #2e2e2e;
+  --line-strong: #3a3a3a;
+  --text: #f1f1f1;
+  --muted: #9c9c9c;
+  --faint: #6b6b6b;
+  --accent: #4f7df0;
+  --chip: #333333;
+  --chip-text: #cfcfcf;
+  --track: #2c2c2c;
+  --ok: #3ecf6e;
+  --warn: #f0a04b;
+  --warn-text: #f0a04b;
+  --warn-tint: rgb(240 160 75 / 10%);
+  --warn-on: #1c1c1c; /* the "!" on an orange circle */
+  --bad: #f26d6d;
+  --popover-shadow: 0 10px 30px rgb(0 0 0 / 45%);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115;
-    --surface: #171a20;
-    --border: #2a2f38;
-    --text: #e8eaed;
-    --muted: #9aa3ae;
-    --track: #262b33;
-    --accent: #60a5fa;
+/* Light tokens. Repeated below for "system" when the OS is in light mode:
+   plain CSS has no way to share one block between a selector and a media query. */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-sunken: #f7f7f7;
+  --bg-raised: #ededed;
+  --line: #e7e7e7;
+  --line-strong: #d4d4d4;
+  --text: #1f1f1f;
+  --muted: #666666;
+  --faint: #9a9a9a;
+  --accent: #3d63dd;
+  --chip: #eeeeee;
+  --chip-text: #444444;
+  --track: #ececec;
+  --ok: #1f9d55;
+  --warn: #e8892f;
+  --warn-text: #a85709; /* darker for text: 4.5:1 contrast on white */
+  --warn-tint: rgb(232 137 47 / 9%);
+  --warn-on: #ffffff;
+  --bad: #d64545;
+  --popover-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+}
 
-    --ok: #22c55e;
-    --ok-text: #4ade80;
-    --ok-soft: rgb(34 197 94 / 14%);
-    --warn: #f59e0b;
-    --warn-text: #fbbf24;
-    --warn-soft: rgb(245 158 11 / 14%);
-    --warn-on: #1a1203;
-    --bad: #f87171;
-    --bad-text: #fca5a5;
-    --bad-soft: rgb(248 113 113 / 14%);
-    --neutral: #8a929c;
-    --neutral-text: #b4bbc4;
-    --neutral-soft: rgb(154 163 174 / 14%);
-
-    --shadow: none;
-    --popover-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-sunken: #f7f7f7;
+    --bg-raised: #ededed;
+    --line: #e7e7e7;
+    --line-strong: #d4d4d4;
+    --text: #1f1f1f;
+    --muted: #666666;
+    --faint: #9a9a9a;
+    --accent: #3d63dd;
+    --chip: #eeeeee;
+    --chip-text: #444444;
+    --track: #ececec;
+    --ok: #1f9d55;
+    --warn: #e8892f;
+    --warn-text: #a85709;
+    --warn-tint: rgb(232 137 47 / 9%);
+    --warn-on: #ffffff;
+    --bad: #d64545;
+    --popover-shadow: 0 10px 30px rgb(0 0 0 / 12%);
   }
 }
 
-/* ---------- Page ---------- */
+:root {
+  --sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
 
 * {
   box-sizing: border-box;
@@ -74,256 +95,629 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  font: 15px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-.page {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 2.5rem 1rem 4rem; /* 1rem sides = 16px gutter on phones */
-}
-
-.page-header {
-  display: flex;
-  flex-wrap: wrap; /* the pill drops below the title on narrow screens */
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  margin-bottom: 2rem;
-}
-
-h1 {
+h1,
+h2,
+p {
   margin: 0;
-  font-size: clamp(1.5rem, 4vw, 2rem); /* scales with the screen, within limits */
-  letter-spacing: -0.02em;
 }
 
-h2 {
-  margin: 0;
-  font-size: 1.125rem;
+a {
+  color: inherit;
 }
 
-.section-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+code {
+  font: 13px var(--mono);
 }
 
-.section-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums; /* digits all the same width, so times don't jiggle */
+code.url {
+  display: block; /* its own line, so it only wraps if it really can't fit */
+  margin-top: 4px;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
-.stale {
+.num {
+  font-variant-numeric: tabular-nums; /* digits the same width, so updates don't jiggle */
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.text-warn {
   color: var(--warn-text);
 }
 
-.placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 2.5rem 1rem;
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
+.text-faint {
+  color: var(--faint);
+}
+
+/* Small uppercase label, like the table headers. */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-/* ---------- Status dots, pills and badges ----------
-   One .dot element; its colour comes from the parent's state class. */
-
 .dot {
+  display: inline-block;
   flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--neutral);
+  background: var(--faint);
 }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.pill-ok .dot {
+.dot-ok {
   background: var(--ok);
 }
 
-.pill-warn .dot {
+.dot-warn {
   background: var(--warn);
 }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.5rem;
+.chip {
+  display: inline-block;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--neutral-soft);
-  color: var(--neutral-text);
+  background: var(--chip);
+  color: var(--chip-text);
+  font-size: 13px;
 }
 
-.status-ready .badge {
-  background: var(--ok-soft);
-  color: var(--ok-text);
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 0;
+  color: var(--muted);
 }
 
-.status-ready .badge .dot {
-  background: var(--ok);
-}
+/* ============================================================
+   Admin layout (A): sidebar + content
+   ============================================================ */
 
-.status-notready .badge {
-  background: var(--bad-soft);
-  color: var(--bad-text);
-}
-
-.status-notready .badge .dot {
-  background: var(--bad);
-}
-
-/* ---------- Node cards ---------- */
-
-.node-grid {
+.shell {
   display: grid;
-  /* As many columns as fit, each at least 14rem wide (or the full width on a phone). */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: 224px 1fr;
+  min-height: 100vh;
 }
 
-.node-card {
+.sidebar {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  height: 100%;
-  padding: 1rem 1.125rem 1.125rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  height: 100vh;
+  padding: 20px 12px;
+  background: var(--bg-sunken);
+  border-right: 1px solid var(--line);
 }
 
-/* Unhealthy cards get an orange outline so they stand out in the grid. */
-.node-card.status-notready,
-.node-card.status-unknown {
-  border-color: var(--warn);
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 20px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.node-header {
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+a.nav-item:hover {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.nav-item[aria-current='page'] {
+  color: var(--text);
+  background: var(--bg-raised);
+  box-shadow: inset 2px 0 0 var(--text);
+}
+
+.nav-soon {
+  color: var(--faint);
+  cursor: default;
+}
+
+.nav-soon small {
+  font-size: 11px;
+}
+
+.nav-settings {
+  margin-top: auto; /* pinned to the bottom of the sidebar */
+}
+
+.content {
+  min-width: 0;
+  max-width: 1120px;
+  padding: 36px 40px 64px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.page-head h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.page-meta > span,
+.status,
+.facts dd > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.count {
+  margin-bottom: 16px;
+}
+
+/* ---------- Node table ---------- */
+
+.node-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.node-table th {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.node-table td {
+  padding: 16px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.row-attn td {
+  background: var(--warn-tint);
+}
+
+.cell-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
 .node-name {
-  margin: 0;
-  font-size: 1rem;
   font-weight: 600;
+  margin-right: 4px;
 }
 
-.node-status {
-  display: inline-flex;
+.tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.metric {
+  display: grid;
+  grid-template-columns: 44px minmax(60px, 160px);
   align-items: center;
-  gap: 0.375rem;
+  gap: 4px 12px;
 }
 
-/* ---------- Usage bars ---------- */
-
-.usage {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
+.metric-value {
+  font-weight: 500;
 }
 
-.usage-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8125rem;
+.metric-detail {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.col-seen {
+  white-space: nowrap;
   color: var(--muted);
 }
 
-.usage-percent {
-  color: var(--text);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
+/* ---------- Meter (shared) ---------- */
 
-.usage-track {
-  height: 0.5rem;
+.meter {
+  height: 4px;
   overflow: hidden;
   background: var(--track);
-  border-radius: 999px;
+  border-radius: 2px;
 }
 
-.usage-fill {
+.meter > i {
+  display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.4s ease; /* bars glide to new values on each poll */
+  transition: width 0.4s ease;
 }
 
-.usage-warn {
+.meter > i.warn {
   background: var(--warn);
 }
 
-.usage-high {
+.meter > i.high {
   background: var(--bad);
 }
 
-.usage-detail {
-  font-size: 0.75rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Respect the OS "reduce motion" setting. */
 @media (prefers-reduced-motion: reduce) {
-  .usage-fill {
+  .meter > i {
     transition: none;
   }
 }
 
-/* ---------- Issue icon ("!" that reveals an error) ---------- */
+/* ============================================================
+   Settings
+   ============================================================ */
+
+.settings-section {
+  margin-bottom: 32px;
+}
+
+.settings-section > .eyebrow {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting-text {
+  flex: 1 1 280px;
+  max-width: 520px;
+}
+
+.setting-title {
+  font-weight: 500;
+}
+
+.setting-description,
+.hint {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hint {
+  margin-top: 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+}
+
+.segmented label {
+  position: relative; /* anchors the hidden radio inside its own label */
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented label.selected {
+  background: var(--bg-raised);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The real radio is invisible but still there, for keyboards and screen readers. */
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(18px);
+}
+
+.switch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button-quiet {
+  padding: 7px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.button-quiet:hover {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+/* ============================================================
+   Status board (C): for a wall tablet
+   ============================================================ */
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(300px, 30%) 1fr;
+  min-height: 100vh;
+}
+
+.board-side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 32px 28px;
+  background: var(--bg-sunken);
+  border-right: 1px solid var(--line);
+}
+
+.clock-time {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font: 300 clamp(48px, 6vw, 72px) / 1 var(--mono);
+  letter-spacing: -0.03em;
+}
+
+.clock-period {
+  font: 400 16px var(--sans);
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.clock-date {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.facts {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.attention .eyebrow {
+  margin-bottom: 10px;
+}
+
+.alert {
+  margin-bottom: 12px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--warn);
+  font-size: 14px;
+}
+
+.alert span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.all-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.board-settings {
+  margin-top: auto;
+  color: var(--faint);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.board-settings:hover {
+  color: var(--text);
+}
+
+.board-main {
+  min-width: 0;
+  padding: 32px 36px;
+}
+
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.board-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 110px minmax(150px, 190px) 1fr 1fr;
+  align-items: center;
+  gap: 24px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.board-row-head {
+  padding: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.board-node {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.board-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-metric-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.board-metric-top .text-faint {
+  font-size: 12px;
+}
+
+.board-metric .meter {
+  height: 3px;
+}
+
+/* ============================================================
+   Issue icon: the orange "!" that reveals an error on click
+   ============================================================ */
 
 .issue {
-  position: relative; /* the bubble is positioned against this */
+  position: relative;
   display: inline-flex;
 }
 
 .issue-button {
   display: grid;
   place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: var(--warn);
   color: var(--warn-on);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1;
+  font: 700 12px/1 var(--sans);
   cursor: pointer;
 }
 
@@ -338,32 +732,149 @@ h2 {
 
 .issue-bubble {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: calc(100% + 8px);
   z-index: 10;
   width: max-content;
-  max-width: min(18rem, 80vw); /* never wider than the phone screen */
-  padding: 0.625rem 0.75rem;
-  background: var(--surface);
+  max-width: min(280px, 80vw);
+  padding: 10px 12px;
+  background: var(--bg-raised);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-strong);
   border-left: 3px solid var(--warn);
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: var(--popover-shadow);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  line-height: 1.45;
+  font: 400 13px/1.45 var(--sans);
+  letter-spacing: 0;
   text-align: left;
+  text-transform: none;
+  white-space: normal; /* the status text around it is nowrap; the message must wrap */
 }
 
 .issue-bubble-end {
-  right: -0.25rem;
+  right: -4px;
 }
 
 .issue-bubble-start {
-  left: -0.25rem;
+  left: -4px;
 }
 
 .issue-bubble-center {
   left: 50%;
   transform: translateX(-50%);
+}
+
+/* ============================================================
+   Phones and narrow windows
+   ============================================================ */
+
+@media (max-width: 760px) {
+  /* Admin: the sidebar becomes a top bar. */
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    height: auto;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    padding: 0 12px 0 4px;
+    margin: 0;
+    border: 0;
+  }
+
+  .nav-soon {
+    display: none;
+  }
+
+  .nav-settings {
+    margin: 0 0 0 auto;
+  }
+
+  .content {
+    padding: 24px 16px 48px;
+  }
+
+  /* The table turns into stacked rows: name + status, then CPU and memory side by side. */
+  .node-table thead {
+    display: none;
+  }
+
+  .node-table,
+  .node-table tbody {
+    display: block;
+  }
+
+  .node-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .node-table td {
+    padding: 0;
+    border: 0;
+    background: none !important;
+  }
+
+  .row-attn {
+    margin: 0 -16px;
+    padding: 16px !important;
+    background: var(--warn-tint);
+  }
+
+  .cell-status {
+    justify-self: end;
+  }
+
+  .col-seen {
+    display: none;
+  }
+
+  .metric {
+    grid-template-columns: 40px 1fr;
+  }
+
+  /* Board: summary on top, nodes underneath. */
+  .board {
+    grid-template-columns: 1fr;
+  }
+
+  .board-side {
+    gap: 20px;
+    padding: 20px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .board-settings {
+    margin-top: 0;
+  }
+
+  .board-main {
+    padding: 20px 16px;
+  }
+
+  .board-row-head {
+    display: none;
+  }
+
+  .board-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 24px;
+    padding: 16px 0;
+  }
+
+  .board-row .status {
+    justify-self: end;
+  }
 }

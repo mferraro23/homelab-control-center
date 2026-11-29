@@ -10,7 +10,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 | 2. Cluster nodes | ✅ Done | Polling, node diagnostics, two layouts, settings page. [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md) |
 | 3. Containerize + deploy | ✅ Done | Live at `https://dash.lan`. [`docs/phase-3-guide.md`](phase-3-guide.md) |
 | 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
-| 4. More sources + live updates | ⏭️ **Next** | Includes the alerts add-on and the new Sunshine add-on |
+| 4. More sources + live updates | ⏭️ **Next** | Includes add-ons: node alerts, HTTPS for Home Assistant (own certificate), Sunshine/Moonlight |
 | 5. CI | Not started | |
 | 6. GitOps | Not started | |
 | 7. Portfolio polish | Not started | |
@@ -30,7 +30,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 
 **Outside the cluster**
 - `192.168.50.111`: the Pi-hole box (hostname `pihole`, `pi.hole`). Also a Tailscale subnet router.
-- `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; web UI on port 8123). Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
+- `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; the web UI loaded on **port 80**, and `:8123` was refused on Nov 29; confirm `server_port`). Music Assistant runs inside it. Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
 - Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112`. (This record pointed at `.111` by mistake until Nov 29; see the open items.)
 - **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
 - Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**.
@@ -265,7 +265,7 @@ Add connectors for Pi-hole and Uptime Kuma, then Home Assistant. Move polling in
 - **Secrets:** the Pi-hole app password and the Home Assistant token go in a Kubernetes Secret (made by hand, like `ghcr-pull`) and reach the API as environment variables.
 - **RBAC:** the ServiceAccount can only read nodes and node metrics. Add only what a new connector needs.
 - **Commands need authentication first.** The light toggle (and later Wake-on-LAN) changes things in the real world, and CORS doesn't protect an endpoint (see `LEARNINGS.md`). Decide on dashboard auth before adding any command endpoint.
-- **Optional:** route `ha.lan` through Traefik (an Ingress pointing at `192.168.50.112:8123`) so it gets a `lan-ca` certificate like the others.
+- **HTTPS for Home Assistant** is its own add-on below (its own certificate file, chosen over routing it through Traefik).
 
 #### Phase 4 add-on: phone alerts when a node is unhealthy
 
@@ -283,6 +283,39 @@ Later, a "Rejoin node" button could run the fix over SSH, with a key restricted 
 - **Done when:** stopping `k3s-agent` on one Pi sends a notification to your phone within a couple of minutes.
 
 Kuma should monitor this endpoint by its internal address, `http://homelab-control-center.dashboard.svc/api/cluster/health`, not through `https://dash.lan`. Kuma's container doesn't trust the home CA.
+
+#### Phase 4 add-on: HTTPS for Home Assistant (its own certificate)
+
+**Do this after Home Assistant is on the control center** (the Home Assistant connector above). The main reason is to open Home Assistant, and **Music Assistant** inside it, over HTTPS from the dashboard and the wall tablet.
+
+Home Assistant runs on its own Pi 5 (`192.168.50.112`), not behind Traefik, so the `lan-ca` certificates don't reach it automatically. You chose to give it **its own certificate file** rather than routing it through Traefik, so Home Assistant keeps working even when the cluster is down. The cost is copying a renewed certificate over once a year.
+
+1. **Confirm the port first.** On Nov 29 the UI loaded at `http://192.168.50.112/` (port 80), and `:8123` was refused. Check which port `configuration.yaml`'s `http: server_port` uses.
+2. **Issue the certificate on the cluster** with a `Certificate` from `lan-ca` (e.g. `cluster/home-assistant/certificate.yaml`):
+   - `dnsNames: [ha.lan]` and `ipAddresses: [192.168.50.112]`, so both addresses get a padlock
+   - `duration: 8760h` (1 year) and `renewBefore: 720h`. iOS accepts certificates from a user-installed CA for up to 825 days; Chrome has no limit for private CAs.
+   - `secretName: ha-lan-tls`
+3. **Export it:** `tls.crt` and `tls.key` from `ha-lan-tls`. This `tls.key` is Home Assistant's own key, not the root's. Handle it carefully, but leaking it only affects `ha.lan`. **Never export `lan-root-ca`'s key.**
+4. **Copy both files into Home Assistant's `/ssl` folder** with the Terminal & SSH or Samba add-on (install Terminal & SSH first; it also replaces the monitor and keyboard for recovery).
+5. **Configure Home Assistant:**
+   ```yaml
+   http:
+     ssl_certificate: /ssl/ha-lan.crt
+     ssl_key: /ssl/ha-lan.key
+   ```
+   Restart Core. Home Assistant then answers **only** HTTPS on its port: `http://` links stop working rather than redirecting, so update bookmarks, the Homepage tile and any Kuma monitor.
+6. **Pi-hole:** `ha.lan` → `192.168.50.112` (the open item above).
+7. **Renewal:** cert-manager renews the Secret on schedule, but the copy on the Pi 5 doesn't update by itself. Set a calendar reminder about 11 months out to export, copy and restart again. Automating it (a CronJob that copies over SSH) is optional later.
+
+**Effect on the dashboard:** once Home Assistant is HTTPS-only, the API's Home Assistant connector must trust the home CA. Mount the root *certificate* (public part, from `lan-root-ca`'s `tls.crt`) into the dashboard pod and add it to .NET's trust (e.g. `SSL_CERT_FILE`, or a custom `HttpClientHandler` validation that trusts only that root). This is the containers-don't-trust-the-CA lesson again. If the connector is built before this add-on, design it with a configurable base URL so the switch is a config change.
+
+**On the wall tablet:**
+- **Trust:** the tablet already needs the home root CA for `https://dash.lan`, and that covers `https://ha.lan` too.
+- **Login:** Home Assistant requires a login. Tick "Keep me logged in", or use the **Home Assistant Companion app**, which stays signed in. Only consider Home Assistant's `trusted_networks` auth (no login from the tablet's IP) with care: anyone on that IP gets in.
+- **Getting there from the dashboard:** if the dashboard is pinned as a single app (Android app pinning or iPad Guided Access), a link to Home Assistant can't leave it. Either unpin to switch, or use the Companion app as the tablet's "second app".
+- **Better for daily use:** let the dashboard control music itself. Music Assistant players are Home Assistant `media_player` entities, so the Phase 4 connector can show now-playing and play/pause/volume directly on the status board. Opening the full Home Assistant or Music Assistant UI is then only for setup and browsing.
+
+- **Done when:** `https://ha.lan` (and `https://192.168.50.112`) shows a padlock on the PC, phone and wall tablet; Music Assistant opens from it; and the dashboard's Home Assistant connector still works over HTTPS.
 
 #### Phase 4 add-on: Sunshine / Moonlight game streaming
 

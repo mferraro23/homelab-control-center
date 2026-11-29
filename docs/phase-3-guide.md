@@ -102,10 +102,18 @@ $pull = Read-Host -AsSecureString "GHCR pull token"
 ```
 
 ```powershell
-kubectl -n dashboard create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=mferraro23 --docker-password=([System.Net.NetworkCredential]::new("", $pull).Password)
+$pw = [System.Net.NetworkCredential]::new("", $pull).Password
 ```
 
-It should print `secret/ghcr-pull created`. Check it, without revealing the token:
+```powershell
+kubectl -n dashboard create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=mferraro23 "--docker-password=$pw"
+```
+
+```powershell
+Remove-Variable pw, pull
+```
+
+It should print `secret/ghcr-pull created`. The quotes around `"--docker-password=$pw"` matter: PowerShell would otherwise pass `--docker-password=` and the value as two separate arguments, and kubectl fails with "exactly one NAME is required, got 2". `Remove-Variable` clears the token from the session afterwards. Check it, without revealing the token:
 
 ```powershell
 kubectl -n dashboard get secret ghcr-pull

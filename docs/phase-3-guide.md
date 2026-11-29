@@ -79,11 +79,39 @@ docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/hom
 - The first build takes a few minutes (it downloads the Node, .NET SDK and ASP.NET base images); later builds reuse cached layers.
 - `0.1.0` is a version tag you choose. In Phase 5, CI will tag each build with its commit SHA instead.
 
-### 3. Make the package public
+### 3. Give the cluster a way to pull the private image
 
-New GHCR packages are private, so the cluster would get "unauthorized" pulling it. On GitHub: your profile → **Packages → homelab-control-center → Package settings → Change visibility → Public**.
+New GHCR packages are private, and this one stays that way. The Pis need their own login to download it, stored in the cluster as an **image pull secret**.
 
-Public is fine here: the image contains no secrets (those go in a Kubernetes Secret in Phase 4), and the code is already in your public repo. The alternative is keeping it private and giving the cluster an `imagePullSecret` with a read-only token; that's another credential to rotate.
+**a. Make a second, read-only token.** Don't reuse your push token: the cluster only needs to *read*. If this token ever leaked, nobody could publish images with it. Open:
+
+**https://github.com/settings/tokens/new?scopes=read:packages&description=k3s%20GHCR%20pull**
+
+Tick only `read:packages`. For the expiry, pick something long, like 1 year, and put a reminder in your calendar: when it expires, running pods keep working, but new pulls (a deploy, or a pod moving to another Pi) fail with `ImagePullBackOff`.
+
+**b. Create the namespace first,** since the Secret lives inside it:
+
+```powershell
+kubectl apply -f deploy/namespace.yaml
+```
+
+**c. Store the token in the cluster as a Secret named `ghcr-pull`** (the name `deployment.yaml` refers to). Paste the token at the prompt, so it doesn't end up in your PowerShell history:
+
+```powershell
+$pull = Read-Host -AsSecureString "GHCR pull token"
+```
+
+```powershell
+kubectl -n dashboard create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=mferraro23 --docker-password=([System.Net.NetworkCredential]::new("", $pull).Password)
+```
+
+It should print `secret/ghcr-pull created`. Check it, without revealing the token:
+
+```powershell
+kubectl -n dashboard get secret ghcr-pull
+```
+
+The Secret is never committed to Git: it's created by hand, once, like your other cluster secrets. If you ever rebuild the cluster or rotate the token, run steps b and c again (add `--dry-run=client -o yaml | kubectl apply -f -` to the end of the `create` command to replace an existing one).
 
 ### 4. Dry run against the cluster
 
@@ -170,7 +198,7 @@ It should answer `192.168.50.103`. If it doesn't, your PC may not be using Pi-ho
 
 | You see | Likely cause | Check |
 | --- | --- | --- |
-| Pod `ImagePullBackOff` / `ErrImagePull` | Package still private, wrong tag, or not pushed | `kubectl -n dashboard describe pod -l app.kubernetes.io/name=homelab-control-center` (Events at the bottom) |
+| Pod `ImagePullBackOff` / `ErrImagePull` | Missing or wrong `ghcr-pull` Secret, expired pull token, wrong tag, or not pushed | `kubectl -n dashboard describe pod -l app.kubernetes.io/name=homelab-control-center` (Events at the bottom). `unauthorized` or `denied` there means the Secret: redo step 3 |
 | Pod `CrashLoopBackOff` | The app starts then exits | `kubectl -n dashboard logs deploy/homelab-control-center --previous` |
 | `exec format error` in logs | An amd64-only image on an arm64 Pi | Rebuild with `--platform linux/arm64,linux/amd64` |
 | Pod `0/1 Running` and never ready | Readiness probe failing | `describe pod` Events show the probe's error |
@@ -213,6 +241,12 @@ On your laptop the API used your **admin** kubeconfig. In the cluster:
 3. A **ClusterRole** says what may be done (`get`/`list`/`watch` nodes, `get`/`list` node metrics); a **ClusterRoleBinding** grants it to the ServiceAccount. It's a *Cluster*Role because nodes don't belong to a namespace.
 
 This is **least privilege**: if the dashboard has a bug, or someone breaks into it, they can read node stats, not change or delete anything.
+
+### Pulling a private image
+
+When a Pi needs to start the pod, its container runtime (containerd) downloads the image from GHCR. For a private package, GHCR wants a login. `imagePullSecrets: [ghcr-pull]` in the pod spec tells Kubernetes to hand containerd the credentials stored in that Secret, a `docker-registry`-type Secret: the same format `docker login` saves on your PC.
+
+Two tokens, two jobs: your PC's token can **push** (`write:packages`), and the cluster's can only **pull** (`read:packages`). Each has only the access its job needs, the same least-privilege idea as the RBAC rules.
 
 ### Probes, requests and limits
 

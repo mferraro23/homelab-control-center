@@ -19,6 +19,11 @@ spec:
     spec:
       # Run as the read-only identity from rbac.yaml.
       serviceAccountName: homelab-control-center
+      # The image is a private GHCR package, so the Pis need a login to pull it.
+      # This Secret is created by hand (see docs/phase-3-guide.md step 3) and is
+      # never committed: it holds a read-only GitHub token.
+      imagePullSecrets:
+        - name: ghcr-pull
       securityContext:
         runAsNonRoot: true # refuse to start if the image would run as root
         seccompProfile:

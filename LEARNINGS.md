@@ -176,7 +176,13 @@ Not necessarily. Whatever the skipped test covers is untested. Read its `Skip` r
 
 Problems hit while building, newest first.
 
-### Phase 3 add-on: HTTPS
+### Nov 29 power blip: Home Assistant "down"
+
+- **`ha.lan` timed out, but Home Assistant was fine.** Pi-hole's record pointed `ha.lan` at `192.168.50.111` (the Pi-hole box); Home Assistant OS is on the Pi 5 at `.112`. The router's client list showed the real IP.
+- **"Connection refused" ≠ "machine off".** Refused means something answered and said no; a timeout means nothing answered. HAOS has no SSH on 22 by default, so refused was expected.
+- **Reserve IPs in the router** (ASUS: MAC and IP binding) for every box something points at by IP: Pi-hole records, the kubeconfig, Tailscale routes.
+- **After any power loss, check everything came back.** The same blip (around 10:02, matching `uptime` on the Pi-hole box and k3s's start time on RP1) is what exposed rp3's stray k3s server.
+
 
 Guide: [`docs/https-guide.md`](docs/https-guide.md).
 

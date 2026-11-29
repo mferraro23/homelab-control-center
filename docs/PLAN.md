@@ -29,8 +29,10 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 | rp4 | | Worker |
 
 **Outside the cluster**
-- `192.168.50.111`: Pi-hole (`pi.hole`) and Home Assistant (`ha.lan`). Also a Tailscale subnet router (`pihole`).
-- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `ha.lan`, `pi.hole` → `192.168.50.111`.
+- `192.168.50.111`: the Pi-hole box (hostname `pihole`, `pi.hole`). Also a Tailscale subnet router.
+- `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; web UI on port 8123). Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
+- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112`. (This record pointed at `.111` by mistake until Nov 29; see the open items.)
+- **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
 - Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**.
 - Gaming PC: runs Sunshine natively; not part of the cluster (see the Phase 4 Sunshine add-on).
 
@@ -51,6 +53,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 **Shipping a change until Phase 5 automates it:** build and push a new tag (`docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/homelab-control-center:<tag> --push .`), set `newTag` in `deploy/kustomization.yaml`, then `kubectl apply -k deploy/`.
 
 ### Open items carried forward
+- **Fix `ha.lan` in Pi-hole:** it must point at `192.168.50.112`, not `.111`. Also turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
 - **Kuma and Homepage HTTPS:** hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to the other repo.
 - **Kuma monitors** that check `http://dash.lan` now follow the redirect to HTTPS and fail, because containers don't trust the home CA. Point them at `http://homelab-control-center.dashboard.svc/api/health`.
 - **Wall tablet:** not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. a Galaxy Tab A9), Chrome, the root CA installed, and app pinning; or a used iPad with Guided Access.
@@ -256,13 +259,13 @@ Add connectors for Pi-hole and Uptime Kuma, then Home Assistant. Move polling in
 - **Done when:** switching a light in the Home Assistant app updates your dashboard without a refresh, and your dashboard's toggle works too.
 
 **Notes for building it, from what exists now:**
-- **Where things are:** Pi-hole and Home Assistant are on `192.168.50.111`, **outside** the cluster; call them by LAN IP. Uptime Kuma is **in** the cluster; call it by its Service address (`http://<service>.<namespace>.svc`), not `https://kuma.lan`. If a call must be HTTPS to a `.lan` name, mount the root certificate into the pod (the containers-don't-trust-the-CA lesson above).
+- **Where things are:** Pi-hole (`192.168.50.111`) and Home Assistant (`192.168.50.112`, HAOS on the Pi 5) are **outside** the cluster; call them by LAN IP. Uptime Kuma is **in** the cluster; call it by its Service address (`http://<service>.<namespace>.svc`), not `https://kuma.lan`. If a call must be HTTPS to a `.lan` name, mount the root certificate into the pod (the containers-don't-trust-the-CA lesson above).
 - **UI:** the Sidebar already shows Pi-hole, Uptime and Home as disabled "Phase 4" placeholders. Fill in those pages, and give each new source a section in the status board's "Needs attention" list. Follow the existing patterns: `ApiState`/`NodesState` for loading and error states, `IssueIcon` for errors, `Meter` for usage, and `cluster.ts`-style helpers.
 - **Live updates:** SignalR replaces `usePolledJson`. The **Refresh every** setting then goes away, or becomes a fallback. The `IssueIcon`, stale-data marking and settings stay.
 - **Secrets:** the Pi-hole app password and the Home Assistant token go in a Kubernetes Secret (made by hand, like `ghcr-pull`) and reach the API as environment variables.
 - **RBAC:** the ServiceAccount can only read nodes and node metrics. Add only what a new connector needs.
 - **Commands need authentication first.** The light toggle (and later Wake-on-LAN) changes things in the real world, and CORS doesn't protect an endpoint (see `LEARNINGS.md`). Decide on dashboard auth before adding any command endpoint.
-- **Optional:** route `ha.lan` through Traefik (an Ingress pointing at `192.168.50.111`) so it gets a `lan-ca` certificate like the others.
+- **Optional:** route `ha.lan` through Traefik (an Ingress pointing at `192.168.50.112:8123`) so it gets a `lan-ca` certificate like the others.
 
 #### Phase 4 add-on: phone alerts when a node is unhealthy
 
@@ -306,7 +309,7 @@ Sunshine (the streaming host) runs **natively on the gaming PC**, because it nee
 - **Self-signed certificate:** don't turn off certificate validation globally. Give Sunshine its own named `HttpClient` that **pins Sunshine's certificate fingerprint** (a config value). Only if that's impractical, accept any certificate on that one client.
 - **"Is the PC up?" without ping:** the dashboard pod drops all Linux capabilities (no `NET_RAW`), so ICMP ping isn't available. Use a TCP connect to a port that's open whenever the PC is on (configurable, e.g. 445 or 3389), separate from Sunshine's port.
 - **Wake-on-LAN from a pod probably won't work directly.** Magic packets are UDP broadcasts, and broadcasts don't leave the pod network (flannel). Options, best first:
-  1. Ask **Home Assistant** (on the LAN at `192.168.50.111`) to send it through its `wake_on_lan` integration. Phase 4 already talks to Home Assistant.
+  1. Ask **Home Assistant** (on the LAN at `192.168.50.112`) to send it through its `wake_on_lan` integration. Phase 4 already talks to Home Assistant.
   2. A small helper with `hostNetwork: true`. This weakens the pod's isolation, so only use it with a reason.
   3. Flag it and skip, rather than hacking around it.
   WoL is a command, so it needs the dashboard authentication decided in Phase 4. The PC's BIOS and network card must have WoL enabled, and it's most reliable over wired Ethernet.

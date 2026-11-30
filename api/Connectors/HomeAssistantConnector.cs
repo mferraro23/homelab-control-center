@@ -44,7 +44,23 @@ public record HomeEntity(
     string? DeviceName = null,
     string? Integration = null, // "tplink", "govee_light_local", "music_assistant", "cast"...
     string? Model = null, // "HS103", "Google Nest Hub"
-    LightState? Light = null); // lights only: what it can do and how it's set now
+    LightState? Light = null, // lights only: what it can do and how it's set now
+    MediaState? Media = null); // media players only: what's playing
+
+// What a media player is playing, for the Music page's now-playing bar.
+public record MediaState(
+    string? Title,
+    string? Artist,
+    string? Album,
+    string? ArtworkKey, // changes with the artwork; the browser loads /api/home/entities/<id>/artwork?v=<key>
+    int? Volume, // 0 to 100
+    bool Muted,
+    double? DurationSeconds,
+    double? PositionSeconds, // where it was at PositionUpdatedAt; the UI moves it along while playing
+    DateTimeOffset? PositionUpdatedAt);
+
+// A media command from the Music page.
+public record MediaCommand(string Action, int? Volume);
 
 // What a light can do, and its current setting. HA reports capabilities as "color
 // modes": "rgb"/"hs"/"xy" (any color), "color_temp" (shades of white),
@@ -86,6 +102,11 @@ public class HomeAssistantConnector(
     private static readonly TimeSpan MetadataMaxAge = TimeSpan.FromMinutes(1);
 
     private Dictionary<string, EntityMetadata> _metadata = [];
+
+    // Album art paths on Home Assistant, by entity. Kept here, never sent to browsers:
+    // HA's entity_picture URLs carry an access token. Browsers get the art through
+    // /api/home/entities/<id>/artwork instead, which looks the path up here.
+    private Dictionary<string, string> _artwork = [];
     private DateTimeOffset _metadataFetchedAt = DateTimeOffset.MinValue;
     private bool _metadataWarned;
 
@@ -108,6 +129,7 @@ public class HomeAssistantConnector(
         response.EnsureSuccessStatusCode();
 
         var states = await response.Content.ReadFromJsonAsync<JsonArray>(ct) ?? throw new JsonException("Empty response");
+        _artwork = ArtworkPaths(states);
         return Parse(states, options.Value.Domains, await GetMetadataAsync(http, ct));
     }
 
@@ -169,6 +191,53 @@ public class HomeAssistantConnector(
     public bool CanToggle(string entityId) => IsValidId(entityId, ToggleDomains);
 
     public bool CanPlayPause(string entityId) => IsValidId(entityId, ["media_player"]);
+
+    public static readonly string[] MediaActions = ["play_pause", "next", "previous", "volume"];
+
+    // Why a media command can't be sent, or null if it's fine.
+    public static string? ValidateMedia(MediaCommand command) => command switch
+    {
+        { Action: var a } when !MediaActions.Contains(a) => $"Unknown action. Use one of: {string.Join(", ", MediaActions)}.",
+        { Action: "volume", Volume: null or < 0 or > 100 } => "Volume must be 0 to 100.",
+        _ => null,
+    };
+
+    // Play/pause, next, previous or volume on a media player.
+    public Task<bool> MediaAsync(string entityId, MediaCommand command, CancellationToken ct)
+    {
+        if (!CanPlayPause(entityId) || ValidateMedia(command) is not null) return Task.FromResult(false);
+        return command.Action switch
+        {
+            "next" => CallServiceAsync("media_player", "media_next_track", entityId, ct),
+            "previous" => CallServiceAsync("media_player", "media_previous_track", entityId, ct),
+            "volume" => CallServiceAsync("media_player", "volume_set", entityId, ct,
+                new Dictionary<string, object> { ["volume_level"] = Math.Round(command.Volume!.Value / 100.0, 2) }),
+            _ => CallServiceAsync("media_player", "media_play_pause", entityId, ct),
+        };
+    }
+
+    // The album art for a player, fetched from Home Assistant with our token.
+    // Null when there's none (or the player isn't one we know).
+    public async Task<(byte[] Bytes, string ContentType)?> GetArtworkAsync(string entityId, CancellationToken ct)
+    {
+        if (!CanPlayPause(entityId) || !_artwork.TryGetValue(entityId, out var path)) return null;
+        var http = httpFactory.CreateClient(HttpClientName);
+        using var request = Authorized(HttpMethod.Get, path.TrimStart('/'));
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var type = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+        if (!type.StartsWith("image/", StringComparison.Ordinal)) return null; // only ever pass images through
+        return (await response.Content.ReadAsByteArrayAsync(ct), type);
+    }
+
+    // Only HA-relative paths ("/api/media_player_proxy/..."): an absolute URL would make
+    // our API fetch from anywhere a player's metadata points.
+    private static Dictionary<string, string> ArtworkPaths(JsonArray states) =>
+        states.OfType<JsonObject>()
+            .Select(s => (Id: s["entity_id"]?.GetValue<string>() ?? "", Path: Text(s["attributes"]?["entity_picture"])))
+            .Where(x => x.Id.StartsWith("media_player.", StringComparison.Ordinal) && x.Path is not null
+                        && x.Path.StartsWith('/') && !x.Path.StartsWith("//", StringComparison.Ordinal))
+            .ToDictionary(x => x.Id, x => x.Path!);
 
     // "light.kitchen_ceiling": a domain we allow, a dot, then lowercase letters, digits
     // and underscores, which is all Home Assistant allows in an entity ID. Checking it
@@ -304,7 +373,27 @@ public class HomeAssistantConnector(
             DeviceName: meta?.DeviceName,
             Integration: meta?.Integration,
             Model: meta?.Model,
-            Light: domain == "light" ? ToLight(state["state"]?.GetValue<string>(), attributes) : null);
+            Light: domain == "light" ? ToLight(state["state"]?.GetValue<string>(), attributes) : null,
+            Media: domain == "media_player" ? ToMedia(attributes) : null);
+    }
+
+    public static MediaState ToMedia(JsonObject? a)
+    {
+        double? Number(string key) => a?[key] is JsonValue v && v.TryGetValue<double>(out var d) ? d : null;
+        var picture = Text(a?["entity_picture"]);
+        return new MediaState(
+            Title: Text(a?["media_title"]),
+            Artist: Text(a?["media_artist"]),
+            Album: Text(a?["media_album_name"]),
+            // A short fingerprint of the picture path: new track, new key, so the browser
+            // fetches the new art instead of showing a cached one. The path itself stays here.
+            ArtworkKey: picture is null ? null
+                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(picture)))[..12],
+            Volume: Number("volume_level") is { } level ? (int)Math.Round(level * 100) : null,
+            Muted: a?["is_volume_muted"] is JsonValue m && m.TryGetValue<bool>(out var muted) && muted,
+            DurationSeconds: Number("media_duration"),
+            PositionSeconds: Number("media_position"),
+            PositionUpdatedAt: DateTimeOffset.TryParse(Text(a?["media_position_updated_at"]), out var at) ? at : null);
     }
 
     private static readonly string[] ColorModes = ["hs", "rgb", "rgbw", "rgbww", "xy"];

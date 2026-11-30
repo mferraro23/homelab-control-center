@@ -1321,3 +1321,157 @@ a.nav-item:hover {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+
+/* ---------- Music page: now-playing bar and the embedded Music Assistant ---------- */
+
+.now-playing {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: 20px;
+  margin: 0 0 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+}
+
+.np-art {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.np-art-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-raised);
+  color: var(--faint);
+}
+
+.np-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.np-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.np-title {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-progress {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.np-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.icon-button-primary {
+  width: 40px;
+  height: 40px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.icon-button-primary:hover {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+
+.np-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  color: var(--muted);
+}
+
+.np-volume input {
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.np-player {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+  font-size: 13px;
+}
+
+.ma-frame-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ma-frame-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.ma-frame-head .eyebrow {
+  margin: 0;
+}
+
+.ma-frame {
+  width: 100%;
+  height: max(520px, 70vh);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+}
+
+@media (max-width: 760px) {
+  .now-playing {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .np-art {
+    width: 72px;
+    height: 72px;
+  }
+
+  .np-player {
+    grid-column: 1 / -1;
+  }
+
+  .np-volume {
+    margin-left: 0;
+  }
+}

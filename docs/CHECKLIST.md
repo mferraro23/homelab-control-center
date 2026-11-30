@@ -21,7 +21,9 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 - [ ] **Remove the broken LaggAt "Govee" integration** if it's still installed (goveelife replaced it).
 - [x] Govee H5083 plugs working through **goveelife** (Nov 30).
-- [ ] **Release `0.3.2`** after merging the light-controls PR: LED switches in Settings, color/brightness/white/effects for lights (same release steps as above).
+- [ ] **Add `music.lan` → `192.168.50.103` in Pi-hole** (Local DNS). The route and certificate are already on the cluster (`cluster/music-assistant/music-lan.yaml`, applied Nov 30).
+- [ ] **Release `0.3.2`** after merging the light-controls and Music PRs: LED switches in Settings, light colors and effects, the now-playing bar and embedded Music Assistant (same release steps as above).
+- [ ] **Sign in to Music Assistant** once inside the dashboard's Music page on each device (it has its own login).
 - [ ] **Optional: tidy duplicates in HA**: hide the Google Cast copies of your speakers (Settings → Entities → ⚙ → Visible: off) if you don't use them; the dashboard's Music page already shows only Music Assistant's.
 - [ ] **Optional: give each speaker a room in HA**, so the Music page can show where each one is.
 

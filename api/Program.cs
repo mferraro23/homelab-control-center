@@ -1,4 +1,4 @@
-﻿using api.Auth;
+using api.Auth;
 using api.Commands;
 using api.Connectors;
 using api.Sources;
@@ -121,6 +121,7 @@ app.MapHub<DashboardHub>("/api/live");
 
 app.MapAuthEndpoints();
 app.MapHomeCommands();
+app.MapMediaEndpoints();
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;

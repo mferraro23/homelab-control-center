@@ -10,6 +10,10 @@ export type Settings = {
   // Uptime Kuma monitor IDs not to show on this device. IDs, not names: a monitor
   // renamed in Kuma stays hidden. Kuma itself is untouched.
   hiddenMonitors: number[]
+  // Music page: the player the now-playing bar controls (null: whichever is playing),
+  // and where Music Assistant's own app is, shown below it.
+  musicPlayer: string | null
+  musicAssistantUrl: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +22,8 @@ export const DEFAULT_SETTINGS: Settings = {
   clock: '12h',
   keepAwake: false,
   hiddenMonitors: [],
+  musicPlayer: null,
+  musicAssistantUrl: 'https://music.lan',
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -55,6 +61,12 @@ function load(): Settings {
     hiddenMonitors: Array.isArray(saved.hiddenMonitors)
       ? saved.hiddenMonitors.filter((id): id is number => Number.isInteger(id))
       : [],
+    musicPlayer: typeof saved.musicPlayer === 'string' ? saved.musicPlayer : null,
+    // Only http(s) addresses: anything else in an <iframe src> could run script.
+    musicAssistantUrl:
+      typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)
+        ? saved.musicAssistantUrl
+        : DEFAULT_SETTINGS.musicAssistantUrl,
   }
 }
 

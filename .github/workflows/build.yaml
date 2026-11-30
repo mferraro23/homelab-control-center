@@ -1,0 +1,140 @@
+# CI for the dashboard. What it does depends on what triggered it:
+#
+#   Pull request      -> test only (API tests, web lint + build). Nothing is pushed.
+#   Push to master    -> test, then build the multi-arch image, push it to GHCR
+#                        tagged with the short commit SHA, and commit that tag into
+#                        deploy/kustomization.yaml.
+#
+# Deploying is still `kubectl apply -k deploy/` by hand until Phase 6 (Argo CD).
+# Walkthrough: docs/phase-5-guide.md
+name: build
+
+on:
+  push:
+    branches: [master]
+    # Docs-only changes don't change the image, so don't build one for them.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  # A "Run workflow" button in the Actions tab, for re-running by hand.
+  workflow_dispatch:
+
+# Least privilege by default: jobs that need more ask for it themselves.
+permissions:
+  contents: read
+
+# One run per branch at a time. On a PR a newer push makes the old run pointless,
+# so cancel it. On master never cancel: a half-finished run could push an image
+# but not commit its tag. Runs queue instead.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/mferraro23/homelab-control-center
+
+jobs:
+  # ---------- The .NET API ----------
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      # global.json picks the Microsoft.Testing.Platform runner, so `dotnet test`
+      # takes the project with --project. Explicit tests (the live-cluster one) are skipped.
+      - run: dotnet test --project api.Tests
+
+  # ---------- The React app ----------
+  web-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # Same major version as the Dockerfile's build stage.
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # tsc type-checks, then vite bundles. A type error fails here.
+      - run: npm run build
+
+  # ---------- Image + tag bump (master only) ----------
+  publish:
+    needs: [api-tests, web-checks]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit the new tag back to master
+      packages: write   # push the image to GHCR
+    steps:
+      - uses: actions/checkout@v7
+
+      # The image tag: the first 7 characters of the commit SHA, e.g. "4bf29e8".
+      # Unique per commit, so a tag is never reused, and `git show <tag>` finds the code.
+      - name: Work out the tag
+        id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # buildx builds for several CPUs in one go. No QEMU step: the Dockerfile
+      # cross-compiles .NET instead of emulating ARM.
+      - uses: docker/setup-buildx-action@v4
+
+      # GITHUB_TOKEN is a short-lived token GitHub creates for each run. No secret to manage.
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+          # Reuse layers (npm ci, dotnet restore) from earlier runs via the Actions cache.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Point deploy/ at the image just pushed, and commit that to master.
+      #  - sed, not `kustomize edit`, so the file's comments survive. The grep
+      #    fails the job if the line wasn't changed.
+      #  - "[skip ci]" stops this commit from starting another run. (Pushes made
+      #    with GITHUB_TOKEN don't trigger workflows anyway; belt and braces.)
+      #  - If someone pushed to master since this run started, the push is
+      #    rejected: start again from the latest master and retry.
+      - name: Commit the new tag to deploy/kustomization.yaml
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin master
+            git checkout --force -B master FETCH_HEAD
+            sed -i -E "s/^([[:space:]]*newTag:[[:space:]]*).*/\1\"${TAG}\"/" deploy/kustomization.yaml
+            grep -q "newTag: \"${TAG}\"" deploy/kustomization.yaml
+            git diff deploy/kustomization.yaml
+            git commit -am "Deploy ${TAG} [skip ci]"
+            git push origin master && exit 0
+            echo "Push rejected (master moved); retrying ($attempt/3)"
+          done
+          exit 1
+
+      - name: Summary
+        run: |
+          echo "### Image pushed" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`${IMAGE}:${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploy it: \`git pull\` then \`kubectl apply -k deploy/\`" >> "$GITHUB_STEP_SUMMARY"

@@ -18,9 +18,12 @@ export type Settings = {
   boardTab: BoardTab
   // The sidebar's order on this device. The first one is the page "/" opens.
   navOrder: NavPage[]
+  // The highlight colour (Pi-hole's blocked bars, ring, buttons, the tab icon's dot),
+  // as "#rrggbb". null: the built-in violet, which has its own light and dark shades.
+  accentColor: string | null
 }
 
-export type BoardTab = 'home' | 'music' | 'nodes' | 'services'
+export type BoardTab = 'home' | 'music' | 'nodes' | 'pihole' | 'uptime'
 
 export type NavPage = 'home' | 'music' | 'cluster' | 'uptime' | 'pihole'
 
@@ -54,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicAssistantUrl: 'https://music.lan',
   boardTab: 'home',
   navOrder: DEFAULT_NAV_ORDER,
+  accentColor: null,
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -92,10 +96,9 @@ function load(): Settings {
       ? saved.hiddenMonitors.filter((id): id is number => Number.isInteger(id))
       : [],
     musicPlayer: typeof saved.musicPlayer === 'string' ? saved.musicPlayer : null,
-    boardTab: (['home', 'music', 'nodes', 'services'] as unknown[]).includes(saved.boardTab)
-      ? (saved.boardTab as BoardTab)
-      : DEFAULT_SETTINGS.boardTab,
+    boardTab: boardTabFrom(saved.boardTab),
     navOrder: navOrderFrom(saved.navOrder),
+    accentColor: hexColorFrom(saved.accentColor),
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)
@@ -134,6 +137,9 @@ export function useSettings() {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
 
+  // Apply the accent colour (see applyAccent).
+  useEffect(() => applyAccent(settings.accentColor), [settings.accentColor])
+
   return {
     settings,
     // What's actually shown: the URL wins over the saved choice.
@@ -142,4 +148,64 @@ export function useSettings() {
     update,
     reset,
   }
+}
+
+// The tab the board was left on. Pi-hole and Uptime used to share one "services"
+// tab; a tablet saved on it opens on Pi-hole instead of jumping back to Home.
+function boardTabFrom(saved: unknown): BoardTab {
+  if (saved === 'services') return 'pihole'
+  return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
+    ? (saved as BoardTab)
+    : DEFAULT_SETTINGS.boardTab
+}
+
+// "#A78BFA" -> "#a78bfa"; anything that isn't a 6-digit hex colour -> null (the default).
+export function hexColorFrom(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
+
+// The default accent: what the tab icon's dot uses when nothing is chosen.
+export const DEFAULT_ACCENT = '#a78bfa'
+
+// Sets the accent on <html> as inline CSS variables, which beat the theme's own
+// values in App.css. null removes them, so the theme's tuned violet comes back.
+// --pihole-on is the text colour for buttons filled with the accent: dark on a
+// light colour (amber, mint), white on a dark one, so the label stays readable.
+function applyAccent(color: string | null) {
+  const style = document.documentElement.style
+  if (color) {
+    style.setProperty('--pihole', color)
+    style.setProperty('--pihole-soft', `color-mix(in srgb, ${color} 15%, transparent)`)
+    style.setProperty('--pihole-on', luminance(color) > 0.45 ? '#1c1c1c' : '#ffffff')
+  } else {
+    style.removeProperty('--pihole')
+    style.removeProperty('--pihole-soft')
+    style.removeProperty('--pihole-on')
+  }
+  setFavicon(color ?? DEFAULT_ACCENT)
+}
+
+// 0 (black) to 1 (white), as the eye sees it: green counts most, blue least.
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+// The tab icon (public/favicon.svg) drawn again with the accent dot in the chosen
+// colour. favicon.svg itself stays as what shows before the app has loaded.
+function setFavicon(color: string) {
+  const dots = [0, 1, 2, 3, 4, 5, 6, 7]
+    .map((i) => {
+      const x = 8.5 + (i % 3) * 7.5
+      const y = 8.5 + Math.floor(i / 3) * 7.5
+      const dim = i === 5 || i === 6 ? ' opacity="0.35"' : ''
+      return `<circle cx="${x}" cy="${y}" r="2.6"${dim}/>`
+    })
+    .join('')
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+    `<rect width="32" height="32" rx="8" fill="#1c1c1c"/><g fill="#f1f1f1">${dots}</g>` +
+    `<circle cx="23.5" cy="23.5" r="2.6" fill="${color}"/></svg>`
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`
 }

@@ -19,10 +19,10 @@ type Props = {
   variant: 'page' | 'board'
 }
 
-// Everything Pi-hole: the pause/resume control on top, the numbers, 24 hours of
-// activity, what it's blocking right now (with "Allow"), the top lists, your own
-// allow/deny lists and the blocklist update. The desktop page and the board's
-// Services tab both use this; the board is a bit more compact.
+// Everything Pi-hole: the pause/resume control on top, the numbers (including the
+// blocklist and its update button), 24 hours of activity, what it's blocking right
+// now (with "Allow"), the top lists, and your own allow/deny lists. The desktop page
+// and the board's Pi-hole tab both use this; the board is a bit more compact.
 function PiHoleOverview({ pihole, canControl, controlsEnabled, onSignedOut, variant }: Props) {
   const data = pihole.data
   const allowed = useMemo(() => new Set((data?.allowed ?? []).map((d) => d.domain)), [data?.allowed])
@@ -45,7 +45,7 @@ function PiHoleOverview({ pihole, canControl, controlsEnabled, onSignedOut, vari
           <Number label="Queries" value={data.queriesTotal} note="last 24 hours" />
           <Number label="Blocked" value={data.queriesBlocked} note="ads and trackers" accent />
           <Number label="Clients" value={data.activeClients} note="devices using it" />
-          {!board && <Number label="Blocklist" value={data.domainsOnBlocklist} note="domains" />}
+          <GravityUpdate data={data} canControl={canControl} onSignedOut={onSignedOut} />
         </dl>
       </div>
 
@@ -66,10 +66,7 @@ function PiHoleOverview({ pihole, canControl, controlsEnabled, onSignedOut, vari
         </div>
       </div>
 
-      <div className="pihole-manage">
-        <DomainLists allowed={data.allowed ?? []} denied={data.denied ?? []} canControl={canControl} onSignedOut={onSignedOut} />
-        <GravityUpdate data={data} canControl={canControl} onSignedOut={onSignedOut} />
-      </div>
+      <DomainLists allowed={data.allowed ?? []} denied={data.denied ?? []} canControl={canControl} onSignedOut={onSignedOut} />
     </div>
   )
 }

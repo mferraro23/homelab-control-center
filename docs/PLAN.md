@@ -33,7 +33,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 **Outside the cluster**
 - `192.168.50.111`: the Pi-hole box (hostname `pihole`, `pi.hole`). Also a Tailscale subnet router.
 - `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; the web UI loaded on **port 80**, and `:8123` was refused on Nov 29; confirm `server_port`). Music Assistant runs inside it. Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
-- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112`. (This record pointed at `.111` by mistake until Nov 29; see the open items.)
+- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112` (fixed; it pointed at `.111` by mistake until Nov 29).
 - **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
 - Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**. Inside the cluster: `http://uptime-kuma.monitoring.svc` and `http://homepage.homepage.svc` (both port 80). Kuma's public status page slug is `home`.
 - Pi-hole redirects `http://` to `https://pi.hole`, with a certificate from its own CA (`/etc/pihole/tls_ca.crt`).
@@ -58,7 +58,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 ### Open items carried forward
 
 Tracked as checkboxes in [`docs/CHECKLIST.md`](CHECKLIST.md); this list is kept for context.
-- **Fix `ha.lan` in Pi-hole:** it must point at `192.168.50.112`, not `.111`. Also turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
+- ~~Fix `ha.lan` in Pi-hole~~ (done, confirmed Nov 30). Turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
 - **Kuma and Homepage HTTPS:** hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to the other repo.
 - **Kuma monitors** that check `http://dash.lan` now follow the redirect to HTTPS and fail, because containers don't trust the home CA. Point them at `http://homelab-control-center.dashboard.svc/api/health`.
 - **Wall tablet:** not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. a Galaxy Tab A9), Chrome, the root CA installed, and app pinning; or a used iPad with Guided Access.

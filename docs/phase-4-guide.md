@@ -75,6 +75,8 @@ Then start the API and the web app (`dotnet run --project api`, `npm run dev --p
 
 Same idea as `ghcr-pull`: made once by hand, never committed.
 
+**Run this in PowerShell on your PC, not over SSH on a Pi.** These are PowerShell commands; bash on a Pi answers `$pihole = ...` with `-bash: =: command not found`. Your PC's kubeconfig already reaches the cluster. `Read-Host` *prompts* for the value, so type the password at the prompt, not on the command line, where it would be saved in your shell history.
+
 ```powershell
 $pihole = Read-Host "Pi-hole app password"
 ```
@@ -87,7 +89,24 @@ $ha = Read-Host "Home Assistant token"
 kubectl -n dashboard create secret generic dashboard-sources "--from-literal=pihole-password=$pihole" "--from-literal=homeassistant-token=$ha"
 ```
 
+```powershell
+Remove-Variable pihole, ha
+```
+
 (Quoting the whole `--from-literal=...` argument avoids the PowerShell splitting problem from Phase 3.)
+
+If you'd rather do it on rp1 over SSH, this is the bash version. `read -rs` prompts without showing what you type; on k3s, `kubectl` may need `sudo` to read the cluster config:
+
+```bash
+read -rs -p "Pi-hole app password: " PIHOLE; echo
+read -rs -p "Home Assistant token: " HA; echo
+sudo kubectl -n dashboard create secret generic dashboard-sources --from-literal=pihole-password="$PIHOLE" --from-literal=homeassistant-token="$HA"
+unset PIHOLE HA
+```
+
+Check it worked, without printing the values: `kubectl -n dashboard describe secret dashboard-sources` lists both keys and their sizes.
+
+To change a value later, delete the Secret and create it again, then `kubectl -n dashboard rollout restart deploy/homelab-control-center` (env vars are only read when the pod starts).
 
 ### 5. Give the pod Pi-hole's CA certificate
 

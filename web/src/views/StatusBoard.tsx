@@ -171,7 +171,9 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
         </a>
       </aside>
 
-      <main className="board-main">
+      {/* On the Music tab the page is exactly one screen tall, and Music Assistant
+          takes whatever height is left, so nothing scrolls but Music Assistant itself. */}
+      <main className={`board-main ${tab === 'music' ? 'board-main-fill' : ''}`}>
         <nav className="board-tabs" aria-label="Board">
           {TABS.map(({ tab: t, label }) => (
             <button

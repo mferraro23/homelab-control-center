@@ -1633,9 +1633,47 @@ a.nav-item:hover {
 }
 
 
-/* On the board, Music Assistant fills the rest of the screen under the now-playing bar. */
-.ma-frame-compact .ma-frame {
-  height: max(420px, calc(100vh - 330px));
+/* Board Music tab: one screen tall. The tabs and the now-playing bar take what they
+   need; Music Assistant gets the rest (flex: 1), however tall the tablet is.
+   dvh = the visible height, which on tablets excludes the browser's own bars. */
+.board-main-fill {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.board-main-fill .ma-frame-compact {
+  flex: 1;
+  min-height: 0;
+}
+
+.board-main-fill .ma-frame-compact .ma-frame {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* A slimmer now-playing bar on the board, to leave Music Assistant more room. */
+.board-main-fill .now-playing {
+  grid-template-columns: 64px minmax(0, 1fr) 220px;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+}
+
+.board-main-fill .np-art {
+  width: 64px;
+  height: 64px;
+}
+
+.board-main-fill .np-main {
+  gap: 6px;
+}
+
+.board-main-fill .board-tabs {
+  margin-bottom: 14px;
 }
 
 .ma-frame-compact .hint {

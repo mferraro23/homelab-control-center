@@ -4,13 +4,16 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Nov 30, 2026 (Phase 4 done, `0.3.3` live; next is Phase 5).
+Last updated: Nov 30, 2026 (Phase 5 CI built, in review; `0.3.3` live).
 
 ## Now
 
-Nothing blocking. Phase 5 (CI) is next; see `docs/PLAN.md`.
+- [ ] **Phase 5: merge the CI PR and watch the first `master` run** (Actions tab → build). All three jobs green, plus a `Deploy <sha> [skip ci]` commit from `github-actions[bot]`. *Phase 5 guide steps 1 and 2.*
+- [ ] **If `publish` fails pushing to GHCR (`denied`/`403`)**: Packages → homelab-control-center → Package settings → Manage Actions access → add repo `homelab-control-center` with **Write**, then re-run. (Claude Code couldn't check this setting: it needs a token with `read:packages`.)
+- [ ] **Deploy the first CI-built image**: `git switch master; git pull` → `kubectl apply -k deploy/` → check the pod's image has the SHA tag. *Step 3.*
+- [ ] **Delete the laptop's GHCR push token** once CI has pushed an image. Keep the cluster's pull token (`ghcr-pull`). *Step 4.*
 
-**Releasing a new version** (until Phase 5 automates it), from the repo on the laptop: `git switch master; git pull` → `docker buildx build --platform "linux/arm64,linux/amd64" --tag "ghcr.io/mferraro23/homelab-control-center:<new number>" --push "$PWD"` → set `newTag` in `deploy/kustomization.yaml` to the same number → `kubectl apply -k deploy/` → commit and push. Always a new number; never reuse a tag. Every deploy signs everyone out of the controls.
+**Releasing a new version** (once Phase 5 is merged), from either PC: merge a PR → wait for the `Deploy <sha> [skip ci]` commit on `master` → `git switch master; git pull` → `kubectl apply -k deploy/`. No Docker needed; CI builds and tags the image. Every deploy signs everyone out of the controls.
 
 ## Small open items
 
@@ -26,13 +29,13 @@ Nothing blocking. Phase 5 (CI) is next; see `docs/PLAN.md`.
 
 - [ ] **Router MAC and IP binding** for rp1 to rp4 and the Pi-hole box, so no IP moves after a power loss. (Home Assistant's is done.)
 - [ ] **Kuma and Homepage HTTPS**: hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to their repo.
-- [ ] **Calendar reminders for token expiries**: the GHCR pull token (cluster `ghcr-pull` Secret), the push token (PC), the Govee API key and the HA token if you gave them expiries.
+- [ ] **Calendar reminders for token expiries**: the GHCR pull token (cluster `ghcr-pull` Secret), the Govee API key and the HA token if you gave them expiries.
 - [ ] **Wall tablet**: not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. Galaxy Tab A9), or a used iPad with Guided Access. Then: install the root CA, open `https://dash.lan/?layout=board`, sign in under Settings → Controls, and sign in to Music Assistant inside the Music tab.
 - [ ] **Clean up rp3's old k3s server backup** at `/root/k3s-server-backup` (safe to delete).
 
 ## Later phases
 
-- [ ] **Phase 5 (CI):** next. Nothing needed from you up front; the GitHub Actions workflow uses the repo's built-in token. Afterwards you can delete the PC's GHCR push token.
+- [ ] **Phase 6 (GitOps, Argo CD):** next after Phase 5 lands.
 - [ ] **Phase 4 add-on, HTTPS for Home Assistant** (optional): Terminal & SSH add-on, copy the certificate, edit `configuration.yaml`, renewal reminder (~11 months).
 - [ ] **Phase 4 add-on, Sunshine/Moonlight** (optional): gaming PC host/IP, MAC, Sunshine admin login, WoL enabled in BIOS.
 - [ ] **Phase 7:** record the demo video.

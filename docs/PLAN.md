@@ -13,8 +13,8 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 | 4. More sources + live updates | ✅ Done | Live as `0.3.3`. Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR push; sign-in for controls; Home by room with switches and light colors; Music page (now playing + embedded Music Assistant); tablet board tabs; reorderable sidebar. [`docs/phase-4-guide.md`](phase-4-guide.md) |
 | 4 add-on: node alerts | ✅ Done | `/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4 |
 | 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
-| 5. CI | ⏭️ **Next** | See "Starting Phase 5" under Phase 5 below |
-| 6. GitOps | Not started | |
+| 5. CI | 🔄 **Built, in review** | `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. Done once the first `master` run is green and its image is deployed. [`docs/phase-5-guide.md`](phase-5-guide.md) |
+| 6. GitOps | ⏭️ Next after 5 | |
 | 7. Portfolio polish | Not started | |
 
 **Your open items live in [`docs/CHECKLIST.md`](CHECKLIST.md)**: everything that needs your machines, passwords or decisions. Tick them off there.
@@ -58,12 +58,12 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 **Dev machines (Windows desktop PC and laptop)**
 - PowerShell; ExecutionPolicy set to `RemoteSigned` for the current user.
 - `~/.kube/config` (admin) points at `https://192.168.50.103:6443`.
-- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`: **laptop only** (releases are built there; the desktop has no Docker).
+- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`: **laptop only**. Not needed for releases once Phase 5 is merged (CI builds images); the desktop has no Docker.
 - `dotnet user-secrets` for the local API (`PiHole:*`, `HomeAssistant:Token`, `Auth:Password`): set on the desktop PC.
-- Tests: `dotnet test api.Tests` (117), `npm run build` and `npm run lint` in `web/`.
+- Tests: `dotnet test --project api.Tests` (117, 1 explicit skip), `npm run build` and `npm run lint` in `web/`. CI runs the same on every PR.
 - The default branch is **`master`**.
 
-**Shipping a change until Phase 5 automates it:** build and push a new tag (`docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/homelab-control-center:<tag> --push .`), set `newTag` in `deploy/kustomization.yaml`, then `kubectl apply -k deploy/`.
+**Shipping a change (Phase 5):** PR → green checks → merge → CI pushes `:<short SHA>` and commits `Deploy <sha> [skip ci]` with the new `newTag` → `git pull` → `kubectl apply -k deploy/`. Because CI commits to `master` after each merge, always `git pull` before new work. Phase 6 removes the `kubectl` step.
 
 ### Open items carried forward
 
@@ -372,7 +372,8 @@ Write `.github/workflows/build.yaml`: run tests (`dotnet test`, `npm run build`,
 
 - **You'll learn:** Actions workflows, cross-architecture builds, and registry auth with the built-in `GITHUB_TOKEN`.
 - **Done when:** a push to **`master`** (the default branch) produces a new image in GHCR with no manual steps.
-- **Starting Phase 5 (for the next chat):** today a release is manual and was error-prone (stale laptop checkouts, a forgotten `newTag`, reusing tags). The workflow should: on push to `master`, run `dotnet test api.Tests`, `npm ci && npm run lint && npm run build` in `web/`; build `linux/arm64,linux/amd64` with buildx and push `ghcr.io/mferraro23/homelab-control-center:<short SHA>`; then set `newTag` in `deploy/kustomization.yaml` to that SHA and commit it back (skip CI on that commit, e.g. `[skip ci]`, so it doesn't loop). Until Phase 6, `kubectl apply -k deploy/` stays manual after CI. PRs should run the tests only (no push). The desktop PC has no Docker, so CI also removes the "build on the laptop" step.
+- **Status (Nov 30):** built on branch `phase-5-ci`; see [`docs/phase-5-guide.md`](phase-5-guide.md). Image tags are now 7-char SHAs; `0.3.3` was the last hand-built one.
+- **Original brief:** before Phase 5 a release is manual and was error-prone (stale laptop checkouts, a forgotten `newTag`, reusing tags). The workflow should: on push to `master`, run `dotnet test api.Tests`, `npm ci && npm run lint && npm run build` in `web/`; build `linux/arm64,linux/amd64` with buildx and push `ghcr.io/mferraro23/homelab-control-center:<short SHA>`; then set `newTag` in `deploy/kustomization.yaml` to that SHA and commit it back (skip CI on that commit, e.g. `[skip ci]`, so it doesn't loop). Until Phase 6, `kubectl apply -k deploy/` stays manual after CI. PRs should run the tests only (no push). The desktop PC has no Docker, so CI also removes the "build on the laptop" step.
 - **Notes:** the Dockerfile already cross-compiles, so no QEMU setup step is needed. `GITHUB_TOKEN` can push to a private package owned by the same repo (`permissions: packages: write`), and the cluster keeps pulling with `ghcr-pull`. Once CI pushes, the PC's push token can be deleted.
 
 ### Phase 6: GitOps with Argo CD

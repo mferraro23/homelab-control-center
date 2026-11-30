@@ -189,6 +189,8 @@ Viewing stays open to anyone on your network. **Changing** something (a light, a
 
 The **Home** page shows one card per **room** (the areas you set in Home Assistant) and one row per **device**. A device's other switches, like a Kasa plug's status LED, aren't on the Home page: they're under **Settings → Device extras**. Speakers aren't on this page either.
 
+**Color lights** get a ⌄ button next to their switch (when you're signed in). It opens brightness, color (8 swatches plus any color), white temperature and the light's effects or scenes, showing only what that light supports. Sliders send while you drag, at most about three times a second, so Home Assistant (and Govee's cloud) isn't flooded. The API checks every request against what the light reports it can do (`POST /api/home/entities/{id}/light`), so an out-of-range white or an unknown effect is refused before it reaches HA.
+
 The **Music** page shows Music Assistant's players: what's playing, and play/pause once you're signed in. Most of your speakers are also in HA through Google Cast; those copies are left out here, because Music Assistant's are the ones to play music through.
 
 How it knows rooms and devices: `/api/states` doesn't include them, so the API asks Home Assistant to render a small template that looks them up (`POST /api/template`, cached for a minute). Two things follow from that:

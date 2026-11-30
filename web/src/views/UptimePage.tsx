@@ -1,9 +1,7 @@
-import IssueIcon from '../components/IssueIcon'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
-import { formatAgo } from '../format'
+import UptimeTile from '../components/UptimeTile'
 import { type Polled } from '../live'
-import { monitorLabel, needsAttention } from '../services'
-import { type UptimeMonitor, type UptimeSummary } from '../types/Snapshot'
+import { type UptimeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
 import { type Health } from './types'
 
@@ -13,11 +11,12 @@ type Props = {
   hiddenCount: number
 }
 
-// Uptime Kuma's monitors, read from its status page. Same idea as the node table:
-// healthy rows stay quiet, a down monitor gets a tinted row and the reason.
+// Uptime Kuma's monitors, read from its status page, as tiles (the same ones as the
+// board): healthy ones stay quiet, a down monitor turns orange and says why.
 function UptimePage({ health, uptime, hiddenCount }: Props) {
   const monitors = uptime.data?.monitors ?? []
   const up = monitors.filter((m) => m.status === 'up').length
+  const severalGroups = new Set(monitors.map((m) => m.group)).size > 1
 
   return (
     <>
@@ -54,55 +53,14 @@ function UptimePage({ health, uptime, hiddenCount }: Props) {
         </p>
       )}
 
-      {monitors.length > 0 && uptime.updatedAt && (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Monitor</th>
-              <th scope="col">Status</th>
-              <th scope="col" className="col-optional">
-                Response
-              </th>
-              <th scope="col">24 h</th>
-              <th scope="col" className="col-optional">
-                Checked
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {monitors.map((monitor) => (
-              <MonitorRow key={monitor.id} monitor={monitor} asOf={uptime.updatedAt!} />
-            ))}
-          </tbody>
-        </table>
+      {monitors.length > 0 && (
+        <div className="board-tiles uptime-tiles uptime-page-tiles">
+          {monitors.map((monitor) => (
+            <UptimeTile key={monitor.id} monitor={monitor} asOf={uptime.updatedAt} detailed showGroup={severalGroups} />
+          ))}
+        </div>
       )}
     </>
-  )
-}
-
-function MonitorRow({ monitor, asOf }: { monitor: UptimeMonitor; asOf: Date }) {
-  const attention = needsAttention(monitor)
-  return (
-    <tr className={attention ? 'row-attn' : undefined}>
-      <td>
-        <div className="cell-node">
-          <span className="node-name">{monitor.name}</span>
-          {monitor.group && <span className="chip tag">{monitor.group}</span>}
-        </div>
-      </td>
-      <td>
-        <span className={`status ${attention ? 'text-warn' : ''}`}>
-          <i className={`dot ${monitor.status === 'up' ? 'dot-ok' : attention ? 'dot-warn' : ''}`} aria-hidden="true" />
-          {monitorLabel(monitor)}
-          {attention && monitor.message && (
-            <IssueIcon label={`Why ${monitor.name} is down`} message={monitor.message} align="start" />
-          )}
-        </span>
-      </td>
-      <td className="col-optional num">{monitor.pingMs === null ? '–' : `${monitor.pingMs} ms`}</td>
-      <td className="num">{monitor.uptime24h === null ? '–' : `${(monitor.uptime24h * 100).toFixed(1)}%`}</td>
-      <td className="col-optional col-seen num">{monitor.checkedAt ? formatAgo(monitor.checkedAt, asOf) : '–'}</td>
-    </tr>
   )
 }
 

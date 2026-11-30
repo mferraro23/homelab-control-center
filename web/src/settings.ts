@@ -177,10 +177,14 @@ function applyAccent(color: string | null) {
     style.setProperty('--pihole', color)
     style.setProperty('--pihole-soft', `color-mix(in srgb, ${color} 15%, transparent)`)
     style.setProperty('--pihole-on', luminance(color) > 0.45 ? '#1c1c1c' : '#ffffff')
+    // For text on the light theme: the accent darkened until it reads on white.
+    // The lighter the colour, the more black it needs.
+    style.setProperty('--pihole-ink', `color-mix(in srgb, ${color} ${Math.round(100 - luminance(color) * 55)}%, #000)`)
   } else {
     style.removeProperty('--pihole')
     style.removeProperty('--pihole-soft')
     style.removeProperty('--pihole-on')
+    style.removeProperty('--pihole-ink')
   }
   setFavicon(color ?? DEFAULT_ACCENT)
 }

@@ -1,0 +1,63 @@
+# https://music.lan → Music Assistant on the Pi 5 (192.168.50.112:8095).
+#
+# Music Assistant isn't in the cluster; Traefik on the cluster is just its HTTPS
+# front door. That's what lets the dashboard show Music Assistant inside its Music
+# page: browsers won't put a plain-HTTP page inside an HTTPS one, and a padlocked
+# music.lan from the lan-ca issuer fixes that (same certificate setup as dash.lan).
+#
+# Apply once with:  kubectl apply -f cluster/music-assistant/music-lan.yaml
+# Then add music.lan → 192.168.50.103 in Pi-hole's Local DNS.
+
+# A Service with no selector: it doesn't pick pods. The EndpointSlice below gives it
+# the address to send traffic to instead, here a machine outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: music-assistant
+  namespace: dashboard
+spec:
+  ports:
+    - name: http
+      port: 8095
+      targetPort: 8095
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: music-assistant
+  namespace: dashboard
+  labels:
+    kubernetes.io/service-name: music-assistant # ties it to the Service above
+addressType: IPv4
+ports:
+  - name: http
+    port: 8095
+endpoints:
+  - addresses: ["192.168.50.112"] # Home Assistant OS on the Pi 5, where Music Assistant runs
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: music-assistant
+  namespace: dashboard
+  annotations:
+    cert-manager.io/cluster-issuer: lan-ca
+    # Reuses the dashboard's HTTP→HTTPS redirect (deploy/redirect-https.yaml).
+    traefik.ingress.kubernetes.io/router.middlewares: dashboard-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - music.lan
+      secretName: music-lan-tls
+  rules:
+    - host: music.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: music-assistant
+                port:
+                  name: http

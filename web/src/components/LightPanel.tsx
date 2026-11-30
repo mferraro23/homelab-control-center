@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ApiError, postCommand } from '../api'
 import { rgbCss } from '../home'
+import { useThrottled } from '../useThrottled'
 import { type HomeEntity, type LightCommand, type LightState } from '../types/Snapshot'
 import IssueIcon from './IssueIcon'
 
@@ -22,22 +23,6 @@ const SWATCHES: { name: string; rgb: [number, number, number] }[] = [
 const toHex = (rgb: [number, number, number]) => '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('')
 const fromHex = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
-// Sliders send while you drag, but at most one request per 350 ms, plus the final
-// value when you let go: smooth without flooding Home Assistant (or Govee's cloud).
-function useThrottledSend(send: (command: LightCommand) => void) {
-  const last = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  return (command: LightCommand) => {
-    clearTimeout(timer.current)
-    const wait = Math.max(0, 350 - (Date.now() - last.current))
-    timer.current = setTimeout(() => {
-      last.current = Date.now()
-      send(command)
-    }, wait)
-  }
-}
-
 export function LightPanel({ entity, light, onSignedOut }: { entity: HomeEntity; light: LightState; onSignedOut: () => void }) {
   const [error, setError] = useState<string | null>(null)
   // Slider positions while dragging; otherwise they follow the light's real state.
@@ -57,7 +42,7 @@ export function LightPanel({ entity, light, onSignedOut }: { entity: HomeEntity;
       }
     }
   }
-  const sendThrottled = useThrottledSend((command) => void send(command))
+  const sendThrottled = useThrottled<LightCommand>((command) => void send(command))
 
   const shownBrightness = brightness ?? light.brightness ?? 100
   const shownKelvin = kelvin ?? light.colorTempKelvin ?? Math.round((light.minKelvin + light.maxKelvin) / 2)

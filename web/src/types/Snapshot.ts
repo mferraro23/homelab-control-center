@@ -48,6 +48,20 @@ export type HomeEntity = {
   integration: string | null // "tplink", "govee_light_local", "music_assistant"...
   model: string | null
   light: LightState | null // lights only
+  media: MediaState | null // media players only
+}
+
+// What a media player is playing. Mirrors MediaState in the API.
+export type MediaState = {
+  title: string | null
+  artist: string | null
+  album: string | null
+  artworkKey: string | null // load /api/home/entities/<id>/artwork?v=<key>
+  volume: number | null // 0 to 100
+  muted: boolean
+  durationSeconds: number | null
+  positionSeconds: number | null // as of positionUpdatedAt
+  positionUpdatedAt: string | null
 }
 
 // What a light can do, and how it's set now. Mirrors LightState in the API.

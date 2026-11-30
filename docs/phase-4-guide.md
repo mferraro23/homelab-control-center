@@ -191,7 +191,10 @@ The **Home** page shows one card per **room** (the areas you set in Home Assista
 
 **Color lights** get a ⌄ button next to their switch (when you're signed in). It opens brightness, color (8 swatches plus any color), white temperature and the light's effects or scenes, showing only what that light supports. Sliders send while you drag, at most about three times a second, so Home Assistant (and Govee's cloud) isn't flooded. The API checks every request against what the light reports it can do (`POST /api/home/entities/{id}/light`), so an out-of-range white or an unknown effect is refused before it reaches HA.
 
-The **Music** page shows Music Assistant's players: what's playing, and play/pause once you're signed in. Most of your speakers are also in HA through Google Cast; those copies are left out here, because Music Assistant's are the ones to play music through.
+The **Music** page has two parts:
+
+- **A now-playing bar:** album art, title and artist, a moving progress bar, previous/play-pause/next and volume (signed in), and a **Speaker** picker that each device remembers. Only Music Assistant's players are listed; the Google Cast copies of the same speakers are left out. Album art comes through the API (`GET /api/home/entities/{id}/artwork`): Home Assistant's picture links carry an access token, so they never reach the browser, and the API only fetches pictures from Home Assistant itself.
+- **Music Assistant's own app** underneath, for the library, search, queues and playlists. Browsers won't show a plain-HTTP page inside the HTTPS dashboard, so it's served as **`https://music.lan`**: Traefik on the cluster forwards to Music Assistant on the Pi 5 (`cluster/music-assistant/music-lan.yaml`, a Service with no pods plus an EndpointSlice pointing at `192.168.50.112:8095`), with a certificate from `lan-ca` like `dash.lan`. You sign in to Music Assistant once inside the embedded view; each browser remembers it. If it won't load, use "Open in a new tab". The address is under **Settings → Music**.
 
 How it knows rooms and devices: `/api/states` doesn't include them, so the API asks Home Assistant to render a small template that looks them up (`POST /api/template`, cached for a minute). Two things follow from that:
 
@@ -216,6 +219,8 @@ How it knows rooms and devices: `/api/states` doesn't include them, so the API a
 | Settings says "Controls are turned off" | The API has no `Auth__Password`. Is the `dashboard-auth` Secret there (key `password`)? The pod needs a restart to read a new one: `kubectl -n dashboard rollout restart deploy/homelab-control-center`. |
 | A switch's "!" says "Signed out" | The pod restarted (a deploy), which ends every sign-in. Sign in again under Settings. |
 | Everything is under "Other" on the Home page | HA didn't answer the rooms lookup. The token's user must be an admin, or the devices have no area set in HA. |
+| The Music Assistant area is blank | `music.lan` isn't in Pi-hole yet (→ `192.168.50.103`), or the device doesn't trust the home CA. Try "Open in a new tab" to see the real error. |
+| Music Assistant's "Sign in with Home Assistant" does nothing in the embed | Some browsers block that sign-in inside an embedded page. Sign in with a Music Assistant username and password, or use "Open in a new tab". |
 | A speaker is missing on the Music page | Only Music Assistant players are listed. If Music Assistant doesn't know it, add it there (or check it isn't hidden in HA). |
 | No switches on the Home page | Not signed in on this device, or HA has no lights, switches, fans or Toggle helpers (media players are never toggled). |
 | "Too many tries" when signing in | 5 attempts a minute, for everyone together. Wait a minute. |

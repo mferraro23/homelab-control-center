@@ -47,6 +47,34 @@ public static class HomeCommands
         .RequireControls();
     }
 
+    public static void MapMediaEndpoints(this WebApplication app)
+    {
+        // POST /api/home/entities/media_player.kitchen/media  { "action": "next" }
+        app.MapPost("/api/home/entities/{entityId}/media", (
+                string entityId, MediaCommand command, HomeAssistantConnector home, DashboardPoller poller,
+                ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+            HomeAssistantConnector.ValidateMedia(command) is { } why
+                ? Task.FromResult(Results.Problem(title: "Can't do that", detail: why, statusCode: StatusCodes.Status400BadRequest))
+                : RunAsync(entityId, $"Media {command.Action}", home, poller, logger,
+                    home.CanPlayPause, "Only media players can be controlled here",
+                    (id, token) => home.MediaAsync(id, command, token), ct))
+        .RequireControls();
+
+        // GET /api/home/entities/media_player.kitchen/artwork?v=<key>
+        // Album art, fetched from Home Assistant with the API's token. Viewing needs no
+        // sign-in, like the rest of the dashboard. The ?v= key changes with each track,
+        // so the browser can cache each picture for a day.
+        app.MapGet("/api/home/entities/{entityId}/artwork", async (
+                string entityId, HomeAssistantConnector home, HttpContext http, CancellationToken ct) =>
+        {
+            if (!home.IsConfigured) return Results.NotFound();
+            var art = await home.GetArtworkAsync(entityId, ct);
+            if (art is null) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=86400";
+            return Results.File(art.Value.Bytes, art.Value.ContentType);
+        });
+    }
+
     private static IResult? ControlsLightCheck(string entityId, LightCommand command, LightState? light) =>
         entityId.StartsWith("light.", StringComparison.Ordinal) && HomeAssistantConnector.ValidateLight(command, light) is { } why
             ? Results.Problem(title: "Can't set that", detail: why, statusCode: StatusCodes.Status400BadRequest)

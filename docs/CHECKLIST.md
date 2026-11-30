@@ -12,7 +12,6 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 - [ ] **Review and merge the Phase 4 PR.**
 - [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Guide step 3.*
-- [ ] **Plug rp4 back in** after the alert test, and check it returns to Ready.
 - [ ] **Build and deploy `0.2.1`** (browsers opening `/api/cluster/health` go to the Cluster page): build + push on the laptop, set `newTag: "0.2.1"`, `kubectl apply -k deploy/`.
 - [ ] **Then make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS handoff below), change the Cluster monitor's URL to `https://dash.lan/api/cluster/health`.
 

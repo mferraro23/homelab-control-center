@@ -91,7 +91,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--pihole);
+  color: var(--pihole-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -271,7 +271,7 @@
 }
 
 .pihole-number.is-accent .pihole-number-value {
-  color: var(--pihole);
+  color: var(--pihole-text);
 }
 
 .pihole-number-note {
@@ -598,14 +598,6 @@
 
 /* ---------- Board versions: bigger targets, section colours ---------- */
 
-.section-pihole > .section-eyebrow {
-  color: var(--pihole);
-}
-
-.section-uptime > .section-eyebrow {
-  color: var(--uptime);
-}
-
 .pihole-board .pill {
   padding: 10px 18px;
   font-size: 15px;
@@ -790,21 +782,6 @@
   line-height: 1.35;
 }
 
-/* On their own tabs, the headings take the section colour. */
-.section-pihole > .board-head h1 {
-  color: var(--pihole);
-}
-
-.section-uptime > .board-head h1 {
-  color: var(--uptime);
-}
-
-.board-head-title {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
 /* ---------- Settings: accent colour ---------- */
 
 .accent-picker {
@@ -858,4 +835,36 @@
   padding: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* The board's tab bar, right end: "10 of 10 up · updated 5:09:12 PM". */
+.board-tabs-meta {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--faint);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.board-signin + .board-tabs-meta {
+  margin-left: 0;
+}
+
+.uptime-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.uptime-tile-head .board-tile-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The desktop Uptime page uses the board's tiles, a bit wider for the extra detail. */
+.uptime-page-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }

@@ -7,7 +7,7 @@ import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
 import { SourceMessage } from '../components/SourceStatus'
-import Sparkline from '../components/Sparkline'
+import UptimeTile from '../components/UptimeTile'
 import {
   clusterUsage,
   cpuTotal,
@@ -23,7 +23,7 @@ import { musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
-import { monitorLabel, needsAttention, serviceAlerts } from '../services'
+import { serviceAlerts } from '../services'
 import { type HomeSummary, type PiHoleSummary, type UptimeSummary } from '../types/Snapshot'
 import { ApiState, NodesState } from './ClusterPage'
 import { type Health } from './types'
@@ -72,6 +72,10 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
   // "API unreachable" alert already says it, so don't repeat it per source.
   const alerts = health.error ? [] : serviceAlerts(pihole, uptime, home)
   const monitors = uptime.data?.monitors ?? []
+  const upCount = monitors.filter((m) => m.status === 'up').length
+  // Whose "updated" time the tab bar shows: the source this tab is about.
+  const tabSource: Polled<unknown> =
+    tab === 'nodes' ? nodes : tab === 'pihole' ? pihole : tab === 'uptime' ? uptime : home
 
   return (
     <div className="board">
@@ -194,6 +198,14 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
               Sign in to use the controls
             </a>
           )}
+          <span className="board-tabs-meta">
+            {tab === 'uptime' && monitors.length > 0 && (
+              <span className={upCount < monitors.length ? 'text-warn' : undefined}>
+                {upCount} of {monitors.length} up ·{' '}
+              </span>
+            )}
+            <BoardUpdated source={tabSource} />
+          </span>
         </nav>
 
         {tab === 'home' && (
@@ -229,15 +241,6 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
 
         {tab === 'nodes' && (
         <>
-        <div className="board-head">
-          <h1>Nodes</h1>
-          {nodes.updatedAt && (
-            <span className={`mono ${nodes.error ? 'text-warn' : 'text-faint'}`}>
-              {nodes.error ? 'stale since' : 'updated'} {nodes.updatedAt.toLocaleTimeString()}
-            </span>
-          )}
-        </div>
-
         <NodesState nodes={nodes} />
 
         {list.length > 0 && (
@@ -264,10 +267,6 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
 function BoardPiHole({ pihole, auth }: { pihole: Polled<PiHoleSummary>; auth: Auth }) {
   return (
     <section className="section-pihole">
-      <div className="board-head">
-        <h1>Pi-hole</h1>
-        <BoardUpdated source={pihole} />
-      </div>
       <SourceMessage name="Pi-hole" source={pihole} />
       {!pihole.configured && <p className="empty">Pi-hole isn't set up on the API.</p>}
       <PiHoleOverview
@@ -282,47 +281,21 @@ function BoardPiHole({ pihole, auth }: { pihole: Polled<PiHoleSummary>; auth: Au
 }
 
 // Uptime tab: every Uptime Kuma monitor as a tile with a response-time sparkline,
-// readable from across the room. A down monitor turns its tile orange.
+// readable from across the room. A down monitor turns its tile orange and says why.
+// The "N of M up" count and the update time are in the tab bar.
 function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
   const monitors = uptime.data?.monitors ?? []
-  const up = monitors.filter((m) => m.status === 'up').length
   return (
     <section className="section-uptime">
-      <div className="board-head">
-        <div className="board-head-title">
-          <h1>Uptime</h1>
-          {monitors.length > 0 && (
-            <span className={`chip num ${up < monitors.length ? 'text-warn' : ''}`}>
-              {up} of {monitors.length} up
-            </span>
-          )}
-        </div>
-        <BoardUpdated source={uptime} />
-      </div>
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {!uptime.configured && <p className="empty">Uptime Kuma isn't set up on the API.</p>}
       {uptime.data && monitors.length === 0 && (
         <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them in Settings.</p>
       )}
       <div className="board-tiles uptime-tiles">
-        {monitors.map((monitor) => {
-          const bad = needsAttention(monitor)
-          return (
-            <div key={monitor.id} className={`board-tile uptime-tile ${bad ? 'board-tile-attn' : ''} is-${monitor.status}`}>
-              <span className="board-tile-label">{monitor.name}</span>
-              <span className={`status ${bad ? 'text-warn' : ''}`}>
-                <i className={`dot ${monitor.status === 'up' ? 'dot-ok dot-pulse' : bad ? 'dot-warn' : ''}`} aria-hidden="true" />
-                {monitorLabel(monitor)}
-                {monitor.pingMs !== null && <span className="mono text-faint"> · {monitor.pingMs} ms</span>}
-              </span>
-              {bad && monitor.message && <span className="uptime-why">{monitor.message}</span>}
-              <Sparkline beats={monitor.recent ?? []} label={`${monitor.name} response times`} />
-              {monitor.uptime24h !== null && (
-                <span className="uptime-24h mono">{(monitor.uptime24h * 100).toFixed(monitor.uptime24h >= 0.9995 ? 0 : 1)}% · 24 h</span>
-              )}
-            </div>
-          )
-        })}
+        {monitors.map((monitor) => (
+          <UptimeTile key={monitor.id} monitor={monitor} asOf={uptime.updatedAt} />
+        ))}
       </div>
     </section>
   )

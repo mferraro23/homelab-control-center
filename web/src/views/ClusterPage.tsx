@@ -8,8 +8,8 @@ import { type Health } from './types'
 
 type Props = { health: Polled<Health>; nodes: Polled<NodeSummary[]> }
 
-// Layout A: the admin table. One row per node; healthy rows stay quiet, and a
-// node with a problem gets a tinted row, an orange status and a "!" with the reason.
+// Layout A: the admin view. One card per node; healthy ones stay quiet, and a node
+// with a problem turns orange and says why.
 function ClusterPage({ health, nodes }: Props) {
   return (
     <>
@@ -41,95 +41,71 @@ function ClusterPage({ health, nodes }: Props) {
       <NodesState nodes={nodes} />
 
       {nodes.data && nodes.data.length > 0 && nodes.updatedAt && (
-        <table className="node-table">
-          <thead>
-            <tr>
-              <th scope="col">Node</th>
-              <th scope="col">Status</th>
-              <th scope="col">CPU</th>
-              <th scope="col">Memory</th>
-              <th scope="col" className="col-seen">
-                Last seen
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {byName(nodes.data).map((node) => (
-              <NodeRow key={node.name} node={node} asOf={nodes.updatedAt!} />
-            ))}
-          </tbody>
-        </table>
+        <div className="node-cards">
+          {byName(nodes.data).map((node) => (
+            <NodeCard key={node.name} node={node} asOf={nodes.updatedAt!} />
+          ))}
+        </div>
       )}
     </>
   )
 }
 
-function NodeRow({ node, asOf }: { node: NodeSummary; asOf: Date }) {
+// One node as a card: name and roles, status, CPU and memory. A healthy node stays
+// quiet; one with a problem turns orange and says why, written out (no hover needed).
+function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
   const healthy = node.status === 'Ready'
   return (
-    <tr className={healthy ? undefined : 'row-attn'}>
-      <td>
-        {/* The flex layout goes on an inner div: a <td> that is itself display:flex
-            stops behaving like a table cell and breaks the row's borders. */}
-        <div className="cell-node">
-          <span className="node-name">{node.name}</span>
-          {displayRoles(node).map((role) => (
-            <span key={role} className="chip tag">
-              {role}
-            </span>
-          ))}
-        </div>
-      </td>
-      <td className="cell-status">
-        <span className={`status ${healthy ? '' : 'text-warn'}`}>
+    <article className={`node-card ${healthy ? '' : 'node-card-attn'}`} aria-label={node.name}>
+      <header className="node-card-head">
+        <span className="node-name">{node.name}</span>
+        {displayRoles(node).map((role) => (
+          <span key={role} className="chip tag">
+            {role}
+          </span>
+        ))}
+        <span className={`status node-card-status ${healthy ? '' : 'text-warn'}`}>
           <i className={`dot ${healthy ? 'dot-ok' : 'dot-warn'}`} aria-hidden="true" />
           {statusLabel(node)}
-          {node.statusMessage && (
-            <IssueIcon
-              label={`Why ${node.name} is ${statusLabel(node).toLowerCase()}`}
-              message={
-                node.statusMessage +
-                (node.lastHeartbeat ? ` Last heartbeat ${formatAgo(node.lastHeartbeat, asOf)}.` : '')
-              }
-              align="start"
-            />
-          )}
         </span>
-      </td>
-      <td>
-        <Metric
-          label={`${node.name} CPU`}
-          percent={percentOf(node.cpuUsedCores, node.cpuCores)}
-          detail={
-            node.cpuUsedCores === null
-              ? `${formatCores(node.cpuCores)} cores`
-              : `${formatCores(node.cpuUsedCores)} / ${formatCores(node.cpuCores)} cores`
-          }
-        />
-      </td>
-      <td>
-        <Metric
-          label={`${node.name} memory`}
-          percent={percentOf(node.memoryUsedBytes, node.memoryBytes)}
-          detail={
-            node.memoryUsedBytes === null
-              ? formatGiB(node.memoryBytes)
-              : `${formatGiB(node.memoryUsedBytes).replace(' GiB', '')} / ${formatGiB(node.memoryBytes)}`
-          }
-        />
-      </td>
-      {/* A Ready node is checking in right now (its lease is fresh). The Ready
-          condition's own heartbeat can lag by minutes, so only show it when it matters. */}
-      <td className="col-seen num">
-        {healthy ? 'Now' : node.lastHeartbeat ? formatAgo(node.lastHeartbeat, asOf) : 'Unknown'}
-      </td>
-    </tr>
+      </header>
+
+      {!healthy && (
+        <p className="node-card-why">
+          {node.statusMessage ?? 'No details from Kubernetes.'}
+          {/* A Ready node is checking in right now; the heartbeat only matters when it isn't. */}
+          {` Last seen ${node.lastHeartbeat ? formatAgo(node.lastHeartbeat, asOf) : 'never'}.`}
+        </p>
+      )}
+
+      <Metric
+        label={`${node.name} CPU`}
+        name="CPU"
+        percent={percentOf(node.cpuUsedCores, node.cpuCores)}
+        detail={
+          node.cpuUsedCores === null
+            ? `${formatCores(node.cpuCores)} cores`
+            : `${formatCores(node.cpuUsedCores)} / ${formatCores(node.cpuCores)} cores`
+        }
+      />
+      <Metric
+        label={`${node.name} memory`}
+        name="Memory"
+        percent={percentOf(node.memoryUsedBytes, node.memoryBytes)}
+        detail={
+          node.memoryUsedBytes === null
+            ? formatGiB(node.memoryBytes)
+            : `${formatGiB(node.memoryUsedBytes).replace(' GiB', '')} / ${formatGiB(node.memoryBytes)}`
+        }
+      />
+    </article>
   )
 }
 
-function Metric({ label, percent, detail }: { label: string; percent: number | null; detail: string }) {
+function Metric({ label, name, percent, detail }: { label: string; name: string; percent: number | null; detail: string }) {
   return (
     <div className="metric">
+      <span className="metric-name">{name}</span>
       <span className={`metric-value num ${percent === null ? 'text-faint' : ''}`}>
         {percent === null ? 'n/a' : `${Math.round(percent)}%`}
       </span>

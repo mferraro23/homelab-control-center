@@ -1,0 +1,27 @@
+# "App of apps": this Application's source is this folder, so every Application
+# file in cluster/argocd/apps/ (including this one) is created and kept in sync
+# from Git. Add a file here and merge, and Argo CD starts managing it.
+#
+# Apply once by hand after installing Argo CD:
+#   kubectl apply -f cluster/argocd/apps/root.yaml
+#
+# No "resources-finalizer" on any Application: deleting an Application stops
+# Argo CD managing its resources but leaves them running. Safer while learning.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mferraro23/homelab-control-center.git
+    targetRevision: master
+    path: cluster/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true     # an Application file deleted from Git is deleted here too
+      selfHeal: true  # undo hand edits to the Applications

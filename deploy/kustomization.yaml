@@ -1,4 +1,5 @@
-# Lists the manifests that make up the app. Apply them all with:
+# Lists the manifests that make up the app. Argo CD applies them (the
+# homelab-control-center Application in cluster/argocd/apps/), the same way as
 #
 #   kubectl apply -k deploy/
 #

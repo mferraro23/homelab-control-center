@@ -1,0 +1,28 @@
+# The dashboard: keeps the cluster matching deploy/ on master.
+#
+# CI commits each new image tag into deploy/kustomization.yaml; Argo CD notices
+# within about 3 minutes (it polls Git) and rolls the Deployment out. Argo CD
+# runs Kustomize itself, the same as `kubectl apply -k deploy/`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homelab-control-center
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mferraro23/homelab-control-center.git
+    targetRevision: master
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dashboard
+  syncPolicy:
+    automated:
+      # Delete what's removed from deploy/. Only touches objects Argo CD created
+      # or adopted from deploy/: the hand-made Secrets (ghcr-pull,
+      # dashboard-sources, dashboard-auth), the dashboard-trust ConfigMap and
+      # music.lan's objects aren't in Git, so it leaves them alone.
+      prune: true
+      # Put back anything changed by hand (e.g. `kubectl edit`): Git wins.
+      selfHeal: true

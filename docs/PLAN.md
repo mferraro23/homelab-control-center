@@ -14,7 +14,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 | 4 add-on: node alerts | ✅ Done | `/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4 |
 | 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
 | 5. CI | ✅ Done | Live as `d69625a`, the first CI-built image. `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. [`docs/phase-5-guide.md`](phase-5-guide.md) |
-| 6. GitOps | ⏭️ **Next** | Argo CD, so `kubectl apply -k deploy/` stops being a manual step |
+| 6. GitOps | 🔄 **Installed, in review** | Argo CD v3.6.3 on the cluster (`cluster/argocd/`), already syncing the dashboard and the CA. After merge: `kubectl apply -f cluster/argocd/apps/root.yaml` once, then watch a merge go live hands-off. [`docs/phase-6-guide.md`](phase-6-guide.md) |
 | 7. Portfolio polish | Not started | |
 
 **Your open items live in [`docs/CHECKLIST.md`](CHECKLIST.md)**: everything that needs your machines, passwords or decisions. Tick them off there.
@@ -43,7 +43,8 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 - Home Assistant integrations with devices: TP-Link Kasa (3 HS103 plugs), Govee lights local (3 lights), goveelife (Govee cloud: 3 H5083 plugs, API key), Nanoleaf (Office Shapes), Google Cast and Music Assistant (speakers). Rooms: Bedroom, Living Room, Office. The HA token belongs to an admin user (needed for the rooms template).
 
 **The dashboard on the cluster**
-- Namespace `dashboard`; manifests in `deploy/`, applied with `kubectl apply -k deploy/`.
+- Namespace `dashboard`; manifests in `deploy/`, **applied by Argo CD** (Application `homelab-control-center`, auto-sync, prune, self-heal). Don't `kubectl apply`/`edit` it: self-heal reverts hand edits.
+- Argo CD v3.6.3 in namespace `argocd`, UI at `https://argocd.lan` (needs the Pi-hole record). App of apps: `root` → `cluster/argocd/apps/` (`homelab-control-center`, `cluster-config` = `cluster/cert-manager/`, `argocd` = its own install). Polls Git about every 3 min; no webhook (nothing exposed). `cluster/music-assistant/` stays hand-applied (EndpointSlices are excluded by Argo CD's defaults).
 - Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `d69625a`). CI sets it: tags are 7-char commit SHAs. The package grants this repo **Write** under Manage Actions access, which CI needs to push.
 - Hand-made Secrets and config (never in Git): `ghcr-pull`; `dashboard-sources` (keys `pihole-password`, `homeassistant-token`); `dashboard-auth` (key `password`, the dashboard's controls password); ConfigMap `dashboard-trust` (key `pihole-ca.crt`, Pi-hole's CA). The pod reads them as env vars / a mounted file (`deploy/deployment.yaml`).
 - The API polls every 10 s: Kubernetes, Pi-hole (`https://pi.hole`, pinned to `.111` with `hostAliases`), Uptime Kuma (`http://uptime-kuma.monitoring.svc`, status page `home`), Home Assistant (`http://192.168.50.112`, rooms/devices via `POST /api/template`). Browsers get live updates over SignalR at `/api/live`.
@@ -63,7 +64,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 - Tests: `dotnet test --project api.Tests` (117, 1 explicit skip), `npm run build` and `npm run lint` in `web/`. CI runs the same on every PR.
 - The default branch is **`master`**.
 
-**Shipping a change (Phase 5):** PR → green checks → merge → CI pushes `:<short SHA>` and commits `Deploy <sha> [skip ci]` with the new `newTag` → `git pull` → `kubectl apply -k deploy/`. Because CI commits to `master` after each merge, always `git pull` before new work. Phase 6 removes the `kubectl` step.
+**Shipping a change (Phase 6):** PR → green checks → merge. CI pushes `:<short SHA>` and commits `Deploy <sha> [skip ci]`; Argo CD deploys it within ~3 min. Rollback = revert the `Deploy` commit. Because CI commits to `master` after each merge, always `git pull` before new work.
 
 ### Open items carried forward
 
@@ -382,6 +383,7 @@ Install Argo CD on the cluster and create one Application pointing at the repo's
 
 - **You'll learn:** reconciliation (the cluster continuously matching Git), drift detection, and rollback by `git revert`.
 - **Done when:** you push code, and a few minutes later it's live on `dash.lan` without touching the cluster.
+- **Status (Nov 30):** Argo CD v3.6.3 installed and syncing the dashboard and the CA; app of apps in `cluster/argocd/apps/`; self-heal tested. Waiting on merge + `root.yaml` + the first hands-off deploy. See [`docs/phase-6-guide.md`](phase-6-guide.md).
 
 ### Phase 7: Portfolio polish
 

@@ -185,6 +185,18 @@ Viewing stays open to anyone on your network. **Changing** something (a light, a
 
 **Done when:** tapping a switch on the dashboard changes it in Home Assistant, and changing it in the Home Assistant app moves the switch on the dashboard without a refresh.
 
+### 10. Home by room, and the Music page
+
+The **Home** page shows one card per **room** (the areas you set in Home Assistant) and one row per **device**. A device with a second switch, like a Kasa plug's status LED, shows it as a small switch underneath. Speakers aren't on this page.
+
+The **Music** page shows Music Assistant's players: what's playing, and play/pause once you're signed in. Most of your speakers are also in HA through Google Cast; those copies are left out here, because Music Assistant's are the ones to play music through.
+
+How it knows rooms and devices: `/api/states` doesn't include them, so the API asks Home Assistant to render a small template that looks them up (`POST /api/template`, cached for a minute). Two things follow from that:
+
+- **Change a room in HA** (Settings → Areas, or a device's settings) and the dashboard follows within a minute. A device with no room goes under **Other**.
+- **Hide an entity in HA** (Settings → Entities → the entity → ⚙ → Visible: off) and it disappears from the dashboard too.
+- **The HA token must belong to an admin user** for the template to work. With a non-admin token everything still shows, just all under "Other".
+
 **Known limit:** sign-ins don't survive a pod restart or deploy. The keys that sign the cookie live in the pod's memory (its filesystem is read-only), so after a deploy each device signs in again. Viewing is unaffected. Keeping the keys in a Kubernetes Secret would fix it; it's on the list if it gets annoying.
 
 ## Troubleshooting
@@ -201,6 +213,8 @@ Viewing stays open to anyone on your network. **Changing** something (a light, a
 | Alerts show in the ntfy app but never pop up (iPhone) | The app isn't registered for Apple push. Check the app's default server is exactly `https://ntfy.sh`, then unsubscribe and subscribe to the topic again. (This fixed it on Nov 30.) |
 | Settings says "Controls are turned off" | The API has no `Auth__Password`. Is the `dashboard-auth` Secret there (key `password`)? The pod needs a restart to read a new one: `kubectl -n dashboard rollout restart deploy/homelab-control-center`. |
 | A switch's "!" says "Signed out" | The pod restarted (a deploy), which ends every sign-in. Sign in again under Settings. |
+| Everything is under "Other" on the Home page | HA didn't answer the rooms lookup. The token's user must be an admin, or the devices have no area set in HA. |
+| A speaker is missing on the Music page | Only Music Assistant players are listed. If Music Assistant doesn't know it, add it there (or check it isn't hidden in HA). |
 | No switches on the Home page | Not signed in on this device, or HA has no lights, switches, fans or Toggle helpers (media players are never toggled). |
 | "Too many tries" when signing in | 5 attempts a minute, for everyone together. Wait a minute. |
 | `/api/cluster/health` is 503 "Stale" | The poller hasn't reached Kubernetes for over 30 s. The body has the last error. |

@@ -46,7 +46,8 @@ public class ControlsTests(ControlsFactory factory) : IClassFixture<ControlsFact
         return request;
     }
 
-    private int HomeAssistantCommands => factory.HomeAssistant.Requests.Count(r => r.Method == HttpMethod.Post);
+    // Service calls only (the rooms lookup is a POST too, to /api/template).
+    private int HomeAssistantCommands => factory.HomeAssistant.Requests.Count(r => r.Path.StartsWith("/api/services/"));
 
     private async Task<HttpClient> SignedInClient()
     {
@@ -119,7 +120,7 @@ public class ControlsTests(ControlsFactory factory) : IClassFixture<ControlsFact
             Post("/api/home/entities/light.kitchen/toggle"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var call = factory.HomeAssistant.Requests.Last(r => r.Method == HttpMethod.Post);
+        var call = factory.HomeAssistant.Requests.Last(r => r.Path.StartsWith("/api/services/"));
         Assert.Equal("/api/services/light/toggle", call.Path);
         Assert.Contains("\"entity_id\":\"light.kitchen\"", call.Body);
         Assert.Equal("token-123", call.Request.Headers.Authorization?.Parameter);
@@ -155,6 +156,44 @@ public class ControlsTests(ControlsFactory factory) : IClassFixture<ControlsFact
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(before, HomeAssistantCommands);
+    }
+
+    [Fact]
+    public async Task PlayPause_SignedIn_CallsMediaPlayPause()
+    {
+        var client = await SignedInClient();
+
+        var response = await client.SendAsync(
+            Post("/api/home/entities/media_player.living_room/play-pause"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var call = factory.HomeAssistant.Requests.Last(r => r.Path.StartsWith("/api/services/"));
+        Assert.Equal("/api/services/media_player/media_play_pause", call.Path);
+        Assert.Contains("\"entity_id\":\"media_player.living_room\"", call.Body);
+    }
+
+    [Theory]
+    [InlineData("light.kitchen")] // lights toggle; they don't play
+    [InlineData("media_player.Living")]
+    public async Task PlayPause_AnythingButAMediaPlayer_Is400(string entityId)
+    {
+        var client = await SignedInClient();
+        var before = HomeAssistantCommands;
+
+        var response = await client.SendAsync(
+            Post($"/api/home/entities/{entityId}/play-pause"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(before, HomeAssistantCommands);
+    }
+
+    [Fact]
+    public async Task PlayPause_NotSignedIn_Is401()
+    {
+        var response = await factory.CreateClient().SendAsync(
+            Post("/api/home/entities/media_player.living_room/play-pause"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

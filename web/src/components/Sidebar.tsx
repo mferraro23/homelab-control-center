@@ -1,10 +1,11 @@
-export type Page = 'cluster' | 'pihole' | 'uptime' | 'home' | 'settings'
+export type Page = 'cluster' | 'pihole' | 'uptime' | 'home' | 'music' | 'settings'
 
 const PAGES: { page: Page; href: string; label: string }[] = [
   { page: 'cluster', href: '#/', label: 'Cluster' },
   { page: 'pihole', href: '#/pihole', label: 'Pi-hole' },
   { page: 'uptime', href: '#/uptime', label: 'Uptime' },
   { page: 'home', href: '#/home', label: 'Home' },
+  { page: 'music', href: '#/music', label: 'Music' },
 ]
 
 // The admin layout's navigation.

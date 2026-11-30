@@ -187,7 +187,7 @@ Viewing stays open to anyone on your network. **Changing** something (a light, a
 
 ### 10. Home by room, and the Music page
 
-The **Home** page shows one card per **room** (the areas you set in Home Assistant) and one row per **device**. A device with a second switch, like a Kasa plug's status LED, shows it as a small switch underneath. Speakers aren't on this page.
+The **Home** page shows one card per **room** (the areas you set in Home Assistant) and one row per **device**. A device's other switches, like a Kasa plug's status LED, aren't on the Home page: they're under **Settings → Device extras**. Speakers aren't on this page either.
 
 The **Music** page shows Music Assistant's players: what's playing, and play/pause once you're signed in. Most of your speakers are also in HA through Google Cast; those copies are left out here, because Music Assistant's are the ones to play music through.
 

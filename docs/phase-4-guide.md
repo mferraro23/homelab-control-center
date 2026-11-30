@@ -165,6 +165,7 @@ The full "done when" (the dashboard's own toggle working) needs the rest of the 
 | A monitor is missing on the Uptime page | Only monitors on the `home` status page are visible to the API. In Kuma: **Status Pages → Home → Edit Status Page**, add the monitor, **Save**. Or it's hidden on this device: **Settings → Uptime monitors**. |
 | "Home Assistant isn't set up yet" | The token is missing. In the pod: is the `dashboard-sources` Secret there, with key `homeassistant-token`? |
 | Page says "Reconnecting…" forever | The browser can't hold a WebSocket to the API. In dev: is the API running? In the cluster: `kubectl -n dashboard logs deploy/homelab-control-center`. |
+| Alerts show in the ntfy app but never pop up (iPhone) | The app isn't registered for Apple push. Check the app's default server is exactly `https://ntfy.sh`, then unsubscribe and subscribe to the topic again. (This fixed it on Nov 30.) |
 | `/api/cluster/health` is 503 "Stale" | The poller hasn't reached Kubernetes for over 30 s. The body has the last error. |
 
 ## The concepts

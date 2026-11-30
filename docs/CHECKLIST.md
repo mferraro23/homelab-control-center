@@ -12,7 +12,6 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 - [ ] **Review and merge the Phase 4 PR.**
 - [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Guide step 3.*
-- [ ] **Phone push for ntfy**: the alerts reached the ntfy app (Nov 30 test, rp4 unplugged) but didn't pop up. Check iOS/Android notification settings for ntfy and the topic's mute.
 - [ ] **Plug rp4 back in** after the alert test, and check it returns to Ready.
 - [ ] **Build and deploy `0.2.1`** (browsers opening `/api/cluster/health` go to the Cluster page): build + push on the laptop, set `newTag: "0.2.1"`, `kubectl apply -k deploy/`.
 - [ ] **Then make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS handoff below), change the Cluster monitor's URL to `https://dash.lan/api/cluster/health`.
@@ -41,7 +40,7 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.
 - [x] DNS, Modem and Router added to Kuma's "Home" status page (Nov 30).
-- [x] ntfy topic and Kuma notification set up.
+- [x] ntfy topic and Kuma notification set up. Push on the iPhone fixed by unsubscribing and subscribing again (Nov 30).
 - [x] Kuma "Cluster" monitor on `/api/cluster/health`; alert test passed end to end (rp4 unplugged → 503 → Kuma Down → ntfy message), Nov 30.
 - [x] `https://dash.lan` shows as trusted in the desktop browser (Nov 30).
 - [x] Phase 1 to 3, and HTTPS for `dash.lan` (by Nov 29, 2026).

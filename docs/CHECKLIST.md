@@ -4,16 +4,14 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest phase first.
 
-Last updated: Nov 30, 2026.
+Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
-## Now: Phase 4 rollout
+## Now
 
-Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
+- [ ] **Make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS item below), change the Cluster monitor's URL in Kuma to `https://dash.lan/api/cluster/health`. The API side is live in `0.2.2`.
+- [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Phase 4 guide step 3.*
 
-- [ ] **Review and merge the Phase 4 PR.**
-- [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Guide step 3.*
-- [ ] **Build and deploy `0.2.1`** (browsers opening `/api/cluster/health` go to the Cluster page): build + push on the laptop, set `newTag: "0.2.1"`, `kubectl apply -k deploy/`.
-- [ ] **Then make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS handoff below), change the Cluster monitor's URL to `https://dash.lan/api/cluster/health`.
+**Releasing a new version** (until Phase 5 automates it), from the repo on the laptop: `git switch master; git pull` → `docker buildx build ... :<new number> --push "$PWD"` → set `newTag` in `deploy/kustomization.yaml` to the same number → `kubectl apply -k deploy/` → commit and push. Always a new number; never reuse a tag.
 
 ## Decisions waiting on you
 
@@ -37,9 +35,11 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 ## Done
 
+- [x] PR #6 merged; `0.2.2` live on `dash.lan`, including the health link redirect for browsers (Nov 30).
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.
 - [x] DNS, Modem and Router added to Kuma's "Home" status page (Nov 30).
 - [x] ntfy topic and Kuma notification set up. Push on the iPhone fixed by unsubscribing and subscribing again (Nov 30).
+- [x] Phone alerts work: rp4 back to Ready after the test.
 - [x] Kuma "Cluster" monitor on `/api/cluster/health`; alert test passed end to end (rp4 unplugged → 503 → Kuma Down → ntfy message), Nov 30.
 - [x] `https://dash.lan` shows as trusted in the desktop browser (Nov 30).
 - [x] Phase 1 to 3, and HTTPS for `dash.lan` (by Nov 29, 2026).

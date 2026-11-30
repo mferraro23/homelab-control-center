@@ -10,7 +10,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 | 2. Cluster nodes | ✅ Done | Polling, node diagnostics, two layouts, settings page. [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md) |
 | 3. Containerize + deploy | ✅ Done | Live at `https://dash.lan`. [`docs/phase-3-guide.md`](phase-3-guide.md) |
 | 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
-| 4. More sources + live updates | 🚧 **In progress** | Pi-hole, Uptime Kuma, Home Assistant (read-only), poller, SignalR and `/api/cluster/health` are built: [`docs/phase-4-guide.md`](phase-4-guide.md). Left: your rollout steps, the dashboard auth decision, the light toggle, then add-ons (HTTPS for Home Assistant, Sunshine/Moonlight) |
+| 4. More sources + live updates | 🚧 **In progress** | Live on `dash.lan` as `0.2.2`: Pi-hole, Uptime Kuma, Home Assistant (read-only), SignalR push, per-device monitor picker, and phone alerts via `/api/cluster/health` → Kuma → ntfy (tested). [`docs/phase-4-guide.md`](phase-4-guide.md). Left: the dashboard auth decision, then the light toggle; add-ons HTTPS for Home Assistant and Sunshine/Moonlight |
 | 5. CI | Not started | |
 | 6. GitOps | Not started | |
 | 7. Portfolio polish | Not started | |
@@ -41,7 +41,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 
 **The dashboard on the cluster**
 - Namespace `dashboard`; manifests in `deploy/`, applied with `kubectl apply -k deploy/`.
-- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.1.0`).
+- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.2.2`).
 - The cluster pulls the image with the Secret `ghcr-pull`, made by hand from a `read:packages`-only token. **That token expires (about a year): renew it and recreate the Secret.** The push token on the PC (`write:packages`) also expires.
 - Runs as ServiceAccount `homelab-control-center`, which can only read nodes and node metrics.
 - HTTPS: cert-manager **v1.21.3**, ClusterIssuer **`lan-ca`**, root CA in Secret `cert-manager/lan-root-ca` (never export `tls.key`). The root is trusted on the Windows PC and the iPhone. `http://` redirects to `https://`.

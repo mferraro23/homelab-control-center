@@ -1532,41 +1532,77 @@ a.nav-item:hover {
 }
 
 /* On the board the tabs stay pinned to the top while the tab's content scrolls
-   under them. The solid background hides what passes underneath. */
+   under them. The solid background hides what passes underneath. The first tab's
+   text lines up with the content's left edge. */
 .board-main > .board-tabs {
   position: sticky;
   top: 0;
   z-index: 5;
-  margin: 0 -36px 14px;
-  padding: 24px 36px 14px;
+  gap: 0;
+  margin: 0 -36px 16px;
+  padding: 8px 36px 8px 22px;
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 
 @media (max-width: 760px) {
   .board-main > .board-tabs {
     margin: 0 -16px 14px;
-    padding: 12px 16px;
+    padding: 4px 16px 4px 2px;
   }
 }
 
-/* Big enough to hit from arm's length on a wall. */
+/* A slim text bar: "Home | Music | Nodes | …". Each tab is still 40 px tall, so
+   it's easy to hit from arm's length on a wall. The current one is bold with an
+   underline in the accent colour. */
 .board-tab {
-  min-width: 96px;
-  padding: 12px 20px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  position: relative;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
 }
 
+.board-tab:hover {
+  color: var(--text);
+}
+
+/* The "|" between tabs. */
+.board-tab + .board-tab::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 1px;
+  background: var(--line-strong);
+}
+
 .board-tab[aria-current='page'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.board-tab[aria-current='page']::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 4px;
+  left: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--pihole);
+}
+
+.board-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 
 .board-signin {
@@ -1735,7 +1771,7 @@ a.nav-item:hover {
 }
 
 .board-main-fill .board-tabs {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .ma-frame-compact .hint {

@@ -207,8 +207,8 @@ How it knows rooms and devices: `/api/states` doesn't include them, so the API a
 The **status board** (`?layout=board`) has the same controls as the admin pages, sized for a wall:
 
 - The left column still shows the clock, totals and "Needs attention", plus **Devices on** and what's **Playing**.
-- The right side has big tabs: **Home** (rooms, switches, the color panel), **Music** (the now-playing bar and a grid of speakers to tap), **Nodes** and **Services** (Pi-hole and every Uptime monitor as tiles). The tablet remembers its tab.
-- Switches and playback need the tablet to be signed in once (Settings → Controls), like any device. Music Assistant's full app isn't on the board; it's too much for a wall screen.
+- The right side has big tabs: **Home** (rooms, switches, the color panel), **Music** (the same as the Music page: the now-playing bar, with Music Assistant's own app filling the screen below), **Nodes** and **Services** (Pi-hole and every Uptime monitor as tiles). The tablet remembers its tab.
+- Switches and playback need the tablet to be signed in once (Settings → Controls), like any device. The tablet also signs in to Music Assistant once inside the embed, with a Music Assistant username and password.
 
 The **sidebar** is in a new default order: Home, Music, Cluster, Uptime, Pi-hole. Drag a page to move it (with a mouse), or use the arrows under **Settings → Sidebar** (touch and keyboard). Each browser keeps its own order, and the top page is what the bare `https://dash.lan` opens.
 

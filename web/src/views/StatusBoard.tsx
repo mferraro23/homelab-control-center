@@ -1,6 +1,7 @@
 import { type Auth } from '../auth'
 import Clock from '../components/Clock'
 import IssueIcon from '../components/IssueIcon'
+import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import Meter from '../components/Meter'
 import NowPlaying from '../components/NowPlaying'
 import RoomGrid from '../components/RoomGrid'
@@ -16,7 +17,7 @@ import {
   statusLabel,
 } from '../cluster'
 import { formatAgo, formatCores, formatCount, percentOf } from '../format'
-import { musicPlayers, pickPlayer, roomsFrom, stateLabel } from '../home'
+import { musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
@@ -49,7 +50,7 @@ const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed
 
 // Layout C: for a wall-mounted tablet. The left column is readable from across
 // the room (clock, totals, what needs attention). The right has big tabs: Home
-// (lights by room), Music (now playing), Nodes and Services. The tablet remembers
+// (lights by room), Music (now playing + Music Assistant), Nodes and Services. The tablet remembers
 // which tab it was on. Switches and playback need the same sign-in as elsewhere
 // (Settings → Controls), once per device.
 function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, update }: Props) {
@@ -210,27 +211,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
                   showSignInHint={false}
                   onSignedOut={auth.refresh}
                 />
-                {/* One tap to switch speakers: easier than a dropdown on a wall. */}
-                <h2 className="eyebrow board-subhead">Speakers</h2>
-                <div className="board-tiles">
-                  {players
-                    .filter((p) => p.state !== 'unavailable')
-                    .map((p) => (
-                      <button
-                        key={p.entityId}
-                        type="button"
-                        className={`board-tile board-tile-button ${p.entityId === player.entityId ? 'board-tile-selected' : ''}`}
-                        aria-pressed={p.entityId === player.entityId}
-                        onClick={() => update({ musicPlayer: p.entityId })}
-                      >
-                        <span className="board-tile-name">{p.name}</span>
-                        <span className="status text-faint">
-                          <i className={`dot ${p.state === 'playing' ? 'dot-ok' : ''}`} aria-hidden="true" />
-                          {p.state === 'playing' && p.media?.title ? p.media.title : stateLabel(p.state)}
-                        </span>
-                      </button>
-                    ))}
-                </div>
+                <MusicAssistantFrame url={settings.musicAssistantUrl} compact />
               </>
             ) : (
               home.data && <p className="empty">No Music Assistant players.</p>

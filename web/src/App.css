@@ -1632,23 +1632,12 @@ a.nav-item:hover {
   cursor: default;
 }
 
-/* ---------- Board: speaker tiles ---------- */
 
-.board-subhead {
-  margin: 24px 0 10px;
+/* On the board, Music Assistant fills the rest of the screen under the now-playing bar. */
+.ma-frame-compact .ma-frame {
+  height: max(420px, calc(100vh - 330px));
 }
 
-.board-tile-button {
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.board-tile-selected {
-  border-color: var(--accent);
-}
-
-.board-tile-name {
-  font-weight: 500;
+.ma-frame-compact .hint {
+  display: none;
 }

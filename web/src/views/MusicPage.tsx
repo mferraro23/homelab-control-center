@@ -1,4 +1,5 @@
 import { type Auth } from '../auth'
+import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import NowPlaying from '../components/NowPlaying'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
 import { musicPlayers, pickPlayer } from '../home'
@@ -55,25 +56,6 @@ function MusicPage({ health, home, auth, settings, update }: Props) {
 
       <MusicAssistantFrame url={settings.musicAssistantUrl} />
     </>
-  )
-}
-
-// Music Assistant's own web app, for everything the bar above doesn't do.
-function MusicAssistantFrame({ url }: { url: string }) {
-  return (
-    <section className="ma-frame-wrap" aria-label="Music Assistant">
-      <div className="ma-frame-head">
-        <h2 className="eyebrow">Music Assistant</h2>
-        <a href={url} target="_blank" rel="noreferrer">
-          Open in a new tab ↗
-        </a>
-      </div>
-      <iframe className="ma-frame" src={url} title="Music Assistant" allow="autoplay; fullscreen" />
-      <p className="hint">
-        Blank? This device needs <code>music.lan</code> in Pi-hole and the home certificate trusted, like dash.lan. The
-        address can be changed under Settings → Music.
-      </p>
-    </section>
   )
 }
 

@@ -304,7 +304,7 @@ A source with no address or token reports `configured: false`. The poller skips 
 
 ## What's left in Phase 4
 
-The core of the phase is built: sources, live updates, alerts, sign-in and the toggle. Once step 9 passes on the cluster, Phase 4's "done when" is met.
+**Phase 4 is done** (Nov 30, `0.3.3`): sources, live updates, alerts, sign-in, switches, light colors, the Music page and the tablet board are all live and tested on the cluster. Next is Phase 5 (CI) in `docs/PLAN.md`.
 
 Optional, in any order:
 

@@ -1,6 +1,6 @@
 # Homelab Control Center: Architecture and Build Plan
 
-Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
+Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 
 ## Current status (read this first in a new chat)
 
@@ -10,8 +10,10 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 | 2. Cluster nodes | ✅ Done | Polling, node diagnostics, two layouts, settings page. [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md) |
 | 3. Containerize + deploy | ✅ Done | Live at `https://dash.lan`. [`docs/phase-3-guide.md`](phase-3-guide.md) |
 | 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
-| 4. More sources + live updates | 🚧 **In progress** | Live on `dash.lan` as `0.2.2`: Pi-hole, Uptime Kuma, Home Assistant (read-only), SignalR push, per-device monitor picker, and phone alerts via `/api/cluster/health` → Kuma → ntfy (tested). [`docs/phase-4-guide.md`](phase-4-guide.md). Sign-in for controls (one password, cookie) and the Home Assistant toggle are built; left: your rollout of them and a toggle test. Add-ons: HTTPS for Home Assistant, Sunshine/Moonlight |
-| 5. CI | Not started | |
+| 4. More sources + live updates | ✅ Done | Live as `0.3.3`. Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR push; sign-in for controls; Home by room with switches and light colors; Music page (now playing + embedded Music Assistant); tablet board tabs; reorderable sidebar. [`docs/phase-4-guide.md`](phase-4-guide.md) |
+| 4 add-on: node alerts | ✅ Done | `/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4 |
+| 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
+| 5. CI | ⏭️ **Next** | See "Starting Phase 5" under Phase 5 below |
 | 6. GitOps | Not started | |
 | 7. Portfolio polish | Not started | |
 
@@ -33,36 +35,39 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 **Outside the cluster**
 - `192.168.50.111`: the Pi-hole box (hostname `pihole`, `pi.hole`). Also a Tailscale subnet router.
 - `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; the web UI loaded on **port 80**, and `:8123` was refused on Nov 29; confirm `server_port`). Music Assistant runs inside it. Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
-- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112` (fixed; it pointed at `.111` by mistake until Nov 29).
+- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan`, `music.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112` (fixed; it pointed at `.111` by mistake until Nov 29).
 - **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
 - Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**. Inside the cluster: `http://uptime-kuma.monitoring.svc` and `http://homepage.homepage.svc` (both port 80). Kuma's public status page slug is `home`.
 - Pi-hole redirects `http://` to `https://pi.hole`, with a certificate from its own CA (`/etc/pihole/tls_ca.crt`).
 - Gaming PC: runs Sunshine natively; not part of the cluster (see the Phase 4 Sunshine add-on).
+- Home Assistant integrations with devices: TP-Link Kasa (3 HS103 plugs), Govee lights local (3 lights), goveelife (Govee cloud: 3 H5083 plugs, API key), Nanoleaf (Office Shapes), Google Cast and Music Assistant (speakers). Rooms: Bedroom, Living Room, Office. The HA token belongs to an admin user (needed for the rooms template).
 
 **The dashboard on the cluster**
 - Namespace `dashboard`; manifests in `deploy/`, applied with `kubectl apply -k deploy/`.
-- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.2.2`).
+- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.3.3`).
+- Hand-made Secrets and config (never in Git): `ghcr-pull`; `dashboard-sources` (keys `pihole-password`, `homeassistant-token`); `dashboard-auth` (key `password`, the dashboard's controls password); ConfigMap `dashboard-trust` (key `pihole-ca.crt`, Pi-hole's CA). The pod reads them as env vars / a mounted file (`deploy/deployment.yaml`).
+- The API polls every 10 s: Kubernetes, Pi-hole (`https://pi.hole`, pinned to `.111` with `hostAliases`), Uptime Kuma (`http://uptime-kuma.monitoring.svc`, status page `home`), Home Assistant (`http://192.168.50.112`, rooms/devices via `POST /api/template`). Browsers get live updates over SignalR at `/api/live`.
+- `https://music.lan` → Music Assistant on the Pi 5 (`:8095`) through Traefik (`cluster/music-assistant/music-lan.yaml`, applied by hand). The Music page embeds it; Music Assistant has its own login.
+- Sign-in for controls: a cookie, plus an `X-Homelab-Request` header on every command (CSRF). Signing keys live in memory, so **every deploy signs everyone out** (known limit).
 - The cluster pulls the image with the Secret `ghcr-pull`, made by hand from a `read:packages`-only token. **That token expires (about a year): renew it and recreate the Secret.** The push token on the PC (`write:packages`) also expires.
 - Runs as ServiceAccount `homelab-control-center`, which can only read nodes and node metrics.
 - HTTPS: cert-manager **v1.21.3**, ClusterIssuer **`lan-ca`**, root CA in Secret `cert-manager/lan-root-ca` (never export `tls.key`). The root is trusted on the Windows PC and the iPhone. `http://` redirects to `https://`.
-- Wall tablet: `https://dash.lan/?layout=board`. "Keep screen awake" works over HTTPS.
+- Wall tablet: `https://dash.lan/?layout=board` (tabs: Home, Music, Nodes, Services). "Keep screen awake" works over HTTPS.
+- Phone alerts: Uptime Kuma's "Cluster" monitor on `http://homelab-control-center.dashboard.svc/api/cluster/health` → ntfy (topic on ntfy.sh) → iPhone.
 
-**Dev machine (Windows laptop)**
+**Dev machines (Windows desktop PC and laptop)**
 - PowerShell; ExecutionPolicy set to `RemoteSigned` for the current user.
 - `~/.kube/config` (admin) points at `https://192.168.50.103:6443`.
-- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`.
+- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`: **laptop only** (releases are built there; the desktop has no Docker).
+- `dotnet user-secrets` for the local API (`PiHole:*`, `HomeAssistant:Token`, `Auth:Password`): set on the desktop PC.
+- Tests: `dotnet test api.Tests` (117), `npm run build` and `npm run lint` in `web/`.
 - The default branch is **`master`**.
 
 **Shipping a change until Phase 5 automates it:** build and push a new tag (`docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/homelab-control-center:<tag> --push .`), set `newTag` in `deploy/kustomization.yaml`, then `kubectl apply -k deploy/`.
 
 ### Open items carried forward
 
-Tracked as checkboxes in [`docs/CHECKLIST.md`](CHECKLIST.md); this list is kept for context.
-- ~~Fix `ha.lan` in Pi-hole~~ (done, confirmed Nov 30). Turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
-- **Kuma and Homepage HTTPS:** hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to the other repo.
-- **Kuma monitors** that check `http://dash.lan` now follow the redirect to HTTPS and fail, because containers don't trust the home CA. Point them at `http://homelab-control-center.dashboard.svc/api/health`.
-- **Wall tablet:** not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. a Galaxy Tab A9), Chrome, the root CA installed, and app pinning; or a used iPad with Guided Access.
-- **Token expiries:** calendar reminders for the GHCR pull token (cluster) and push token (PC).
+All tracked as checkboxes in [`docs/CHECKLIST.md`](CHECKLIST.md): router IP binding for the Pis, Kuma/Homepage HTTPS (handoff doc), token-expiry reminders, the wall tablet purchase, and small Home Assistant tidy-ups.
 
 ## What we're building
 
@@ -176,28 +181,35 @@ One public GitHub repo (a monorepo) holds everything, so a reviewer sees the who
 homelab-control-center/
 ├── web/                         React + TypeScript app (Vite)
 │   └── src/
-│       ├── App.tsx              live data, routing (#/pihole, #/settings...), layout choice
+│       ├── App.tsx              live data, routing (#/home, #/music, #/settings...), layout choice
 │       ├── App.css              design tokens (dark/light/system) and all styles
-│       ├── api.ts               getJson(): fetch + ProblemDetails errors
+│       ├── api.ts               getJson() and postCommand() (adds the CSRF header), ProblemDetails errors
+│       ├── auth.ts              useAuth(): signed in? sign in/out for controls
 │       ├── live.ts              useLiveSnapshot(): the SignalR connection to /api/live
-│       ├── settings.ts          per-device settings in localStorage, ?layout= override
+│       ├── settings.ts          per-device settings in localStorage (layout, theme, sidebar order, board tab, music...)
+│       ├── useThrottled.ts      sliders that send while dragging, without flooding
 │       ├── useWakeLock.ts       keep screen awake (HTTPS only)
-│       ├── cluster.ts, services.ts, format.ts  shared calculations and formatting
-│       ├── components/          IssueIcon (the "!"), Meter, Clock, Sidebar, SourceStatus
-│       ├── views/               ClusterPage, PiHolePage, UptimePage, HomePage, StatusBoard, SettingsPage
+│       ├── cluster.ts, services.ts, home.ts, format.ts  shared calculations and formatting
+│       ├── components/          IssueIcon, Meter, Clock, Sidebar, SourceStatus, RoomGrid, LightPanel,
+│       │                        EntityControls, NowPlaying, MusicAssistantFrame
+│       ├── views/               ClusterPage, HomePage, MusicPage, UptimePage, PiHolePage, StatusBoard, SettingsPage
 │       └── types/               NodeSummary, Snapshot (mirror the C# records)
 ├── api/                         ASP.NET Core API
 │   ├── Connectors/              one class per data source: Cluster, PiHole, UptimeKuma, HomeAssistant
-│   ├── Sources/                 IDataSource, the poller, the snapshot, the SignalR hub, cluster health
+│   ├── Sources/                 IDataSource, the poller, the snapshot, the SignalR hub, cluster health, TrustedCa
+│   ├── Auth/                    ControlsAuth: sign-in cookie, CSRF header, login rate limit
+│   ├── Commands/                HomeCommands: toggle, light, media, artwork endpoints
 │   └── Program.cs               endpoints + serving the built UI from wwwroot/
 ├── api.Tests/                   xUnit v3 tests (unit + WebApplicationFactory integration)
 ├── deploy/                      the app's Kubernetes manifests (Argo CD will watch this)
 │   ├── kustomization.yaml       resource order + image tag (kubectl apply -k deploy/)
-│   ├── namespace.yaml, rbac.yaml, deployment.yaml, service.yaml
+│   ├── namespace.yaml, rbac.yaml, service.yaml
+│   ├── deployment.yaml          env from Secrets, trust ConfigMap, pi.hole host alias
 │   ├── ingress.yaml             dash.lan, TLS from lan-ca, Homepage annotations
 │   └── redirect-https.yaml      Traefik HTTP→HTTPS middleware
 ├── cluster/                     cluster-wide infrastructure, not part of the app
-│   └── cert-manager/lan-ca.yaml home root CA + lan-ca issuer
+│   ├── cert-manager/lan-ca.yaml home root CA + lan-ca issuer
+│   └── music-assistant/         https://music.lan → Music Assistant on the Pi 5
 ├── docs/                        this plan, CHECKLIST.md (your open items), per-phase guides, handoffs, feature requests
 ├── .github/workflows/           (Phase 5) CI: test, build, push, bump image tag
 ├── Dockerfile                   multi-stage, multi-arch (no QEMU needed)
@@ -263,16 +275,12 @@ Add connectors for Pi-hole and Uptime Kuma, then Home Assistant. Move polling in
 - **You'll learn:** the BFF pattern, different auth styles, WebSockets, and sending commands (not just reading data).
 - **Done when:** switching a light in the Home Assistant app updates your dashboard without a refresh, and your dashboard's toggle works too.
 
-**Progress (Nov 30):** connectors for Pi-hole, Uptime Kuma and Home Assistant (read-only), the `BackgroundService` poller, SignalR push at `/api/live`, the Pi-hole/Uptime/Home pages, and the alerts add-on's `/api/cluster/health` are built. See [`docs/phase-4-guide.md`](phase-4-guide.md), including "What's left in Phase 4".
-
-**Notes for building it, from what exists now:**
-- **Where things are:** Pi-hole (`192.168.50.111`) and Home Assistant (`192.168.50.112`, HAOS on the Pi 5) are **outside** the cluster; call them by LAN IP. Uptime Kuma is **in** the cluster; call it by its Service address (`http://<service>.<namespace>.svc`), not `https://kuma.lan`. If a call must be HTTPS to a `.lan` name, mount the root certificate into the pod (the containers-don't-trust-the-CA lesson above).
-- **UI:** the Sidebar already shows Pi-hole, Uptime and Home as disabled "Phase 4" placeholders. Fill in those pages, and give each new source a section in the status board's "Needs attention" list. Follow the existing patterns: `ApiState`/`NodesState` for loading and error states, `IssueIcon` for errors, `Meter` for usage, and `cluster.ts`-style helpers.
-- **Live updates:** SignalR replaces `usePolledJson`. The **Refresh every** setting then goes away, or becomes a fallback. The `IssueIcon`, stale-data marking and settings stay.
-- **Secrets:** the Pi-hole app password and the Home Assistant token go in a Kubernetes Secret (made by hand, like `ghcr-pull`) and reach the API as environment variables.
-- **RBAC:** the ServiceAccount can only read nodes and node metrics. Add only what a new connector needs.
-- **Commands need authentication first.** The light toggle (and later Wake-on-LAN) changes things in the real world, and CORS doesn't protect an endpoint (see `LEARNINGS.md`). Decide on dashboard auth before adding any command endpoint.
-- **HTTPS for Home Assistant** is its own add-on below (its own certificate file, chosen over routing it through Traefik).
+- ✅ **Done** (Nov 30, live as `0.3.3`). Built well past the original scope. Full guide, concepts and "check yourself" questions: [`docs/phase-4-guide.md`](phase-4-guide.md).
+  - **Sources:** `IDataSource` connectors for Pi-hole v6 (app password, reused session, trusts Pi-hole's own CA), Uptime Kuma (public status page), Home Assistant (states plus rooms/devices/integrations from a template) and Kubernetes; a `BackgroundService` poller; SignalR push. Sources without config show "not set up".
+  - **Controls:** one dashboard password → HttpOnly, SameSite=Strict cookie; commands also need an `X-Homelab-Request` header; 5 logins a minute. Commands: toggle (lights, switches, fans, toggle helpers), light brightness/color/white/effect (checked against each light's capabilities), media play-pause/next/previous/volume. Album art is proxied (HA's picture URLs carry a token).
+  - **UI:** Home by room (one row per device; plug LEDs under Settings → Device extras), a color panel for lights, the Music page (now-playing bar + Music Assistant embedded via `music.lan`), Uptime with a per-device monitor picker, Pi-hole stats, the tablet board with Home/Music/Nodes/Services tabs, and a drag-to-reorder sidebar. All per-device settings live in `localStorage`.
+  - **Known limits:** sign-ins end on every deploy (in-memory cookie keys); "Sign in with Home Assistant" can't work inside the Music Assistant embed (HA refuses framing), so use a Music Assistant username/password there; Govee cloud plugs are rate limited (poll ≥ 60 s).
+  - **Possible follow-ups (not scheduled):** pause Pi-hole blocking from the dashboard; HA's WebSocket API for instant updates; keep cookie keys in a Secret so sign-ins survive deploys.
 
 #### Phase 4 add-on: phone alerts when a node is unhealthy
 
@@ -364,6 +372,7 @@ Write `.github/workflows/build.yaml`: run tests (`dotnet test`, `npm run build`,
 
 - **You'll learn:** Actions workflows, cross-architecture builds, and registry auth with the built-in `GITHUB_TOKEN`.
 - **Done when:** a push to **`master`** (the default branch) produces a new image in GHCR with no manual steps.
+- **Starting Phase 5 (for the next chat):** today a release is manual and was error-prone (stale laptop checkouts, a forgotten `newTag`, reusing tags). The workflow should: on push to `master`, run `dotnet test api.Tests`, `npm ci && npm run lint && npm run build` in `web/`; build `linux/arm64,linux/amd64` with buildx and push `ghcr.io/mferraro23/homelab-control-center:<short SHA>`; then set `newTag` in `deploy/kustomization.yaml` to that SHA and commit it back (skip CI on that commit, e.g. `[skip ci]`, so it doesn't loop). Until Phase 6, `kubectl apply -k deploy/` stays manual after CI. PRs should run the tests only (no push). The desktop PC has no Docker, so CI also removes the "build on the laptop" step.
 - **Notes:** the Dockerfile already cross-compiles, so no QEMU setup step is needed. `GITHUB_TOKEN` can push to a private package owned by the same repo (`permissions: packages: write`), and the cluster keeps pulling with `ghcr-pull`. Once CI pushes, the PC's push token can be deleted.
 
 ### Phase 6: GitOps with Argo CD

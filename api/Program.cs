@@ -43,7 +43,10 @@ builder.Services.AddHttpClient(HomeAssistantConnector.HttpClientName, (sp, http)
 
 // Every source the poller reads. Adding one = one class + one line here.
 builder.Services.AddSingleton<IDataSource, ClusterSource>();
-builder.Services.AddSingleton<IDataSource, PiHoleConnector>();
+// Pi-hole too: its controls (pause, allow/deny, update blocklists) use the same
+// connector, and so the same login session, as the poller.
+builder.Services.AddSingleton<PiHoleConnector>();
+builder.Services.AddSingleton<IDataSource>(sp => sp.GetRequiredService<PiHoleConnector>());
 builder.Services.AddSingleton<IDataSource, UptimeKumaConnector>();
 // Home Assistant is also used directly by the command endpoints, so it's registered
 // as itself too, and the IDataSource entry points at that same instance.
@@ -122,6 +125,7 @@ app.MapHub<DashboardHub>("/api/live");
 app.MapAuthEndpoints();
 app.MapHomeCommands();
 app.MapMediaEndpoints();
+app.MapPiHoleCommands();
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;

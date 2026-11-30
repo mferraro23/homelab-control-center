@@ -19,6 +19,26 @@ export type PiHoleSummary = {
   activeClients: number
   domainsOnBlocklist: number
   gravityUpdatedAt: string | null
+  blockingTimerSeconds: number | null // seconds left on a pause, as of the snapshot
+  history: PiHoleBucket[] // last 24 h in 10-minute buckets, oldest first
+  recentBlocked: PiHoleBlockedQuery[] // newest first, one per domain
+  topBlocked: PiHoleCount[]
+  topClients: PiHoleCount[]
+  allowed: PiHoleListedDomain[] // Pi-hole's own exact allow list
+  denied: PiHoleListedDomain[] // ...and deny list
+  gravityRun: PiHoleGravityRun | null // the last "update blocklists" started here
+}
+
+export type PiHoleBucket = { time: string; total: number; blocked: number }
+export type PiHoleBlockedQuery = { domain: string; client: string; time: string }
+export type PiHoleCount = { name: string; count: number }
+export type PiHoleListedDomain = { domain: string; comment: string | null; addedAt: string | null }
+export type PiHoleGravityRun = {
+  running: boolean
+  startedAt: string
+  finishedAt: string | null
+  succeeded: boolean | null
+  message: string | null
 }
 
 export type UptimeMonitor = {
@@ -30,7 +50,10 @@ export type UptimeMonitor = {
   pingMs: number | null
   checkedAt: string | null
   uptime24h: number | null // 0 to 1
+  recent: UptimeBeat[] // last ~30 heartbeats, oldest first
 }
+
+export type UptimeBeat = { status: UptimeMonitor['status']; pingMs: number | null }
 
 export type UptimeSummary = { title: string; monitors: UptimeMonitor[] }
 

@@ -18,6 +18,11 @@ public class ControlsFactory : ApiFactory
     // HA answers a service call with the list of states that changed; an empty list is fine.
     public FakeHttp HomeAssistant { get; } = new(_ => FakeHttp.Json("[]"));
 
+    // A Pi-hole with no password that accepts every change.
+    public FakeHttp PiHole { get; } = new(request => request.RequestUri!.AbsolutePath.StartsWith("/api/domains/")
+        ? FakeHttp.Json("""{ "processed": { "errors": [] } }""", HttpStatusCode.Created)
+        : FakeHttp.Json("""{ "blocking": "disabled", "timer": 300 }"""));
+
     protected virtual int LoginAttemptsPerMinute => 1000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -30,6 +35,9 @@ public class ControlsFactory : ApiFactory
             services.RemoveAll<HomeAssistantConnector>();
             services.AddSingleton(new HomeAssistantConnector(HomeAssistant.Factory("http://ha.test/"),
                 Options.Create(new HomeAssistantOptions { BaseUrl = "http://ha.test", Token = "token-123" })));
+            services.RemoveAll<PiHoleConnector>();
+            services.AddSingleton(new PiHoleConnector(PiHole.Factory("http://pihole.test/"),
+                Options.Create(new PiHoleOptions { BaseUrl = "http://pihole.test" })));
         });
     }
 }

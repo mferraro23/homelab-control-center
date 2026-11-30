@@ -26,6 +26,12 @@
   --warn-on: #1c1c1c; /* the "!" on an orange circle */
   --bad: #f26d6d;
   --popover-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  /* One accent per section, so a wall of tiles reads at a glance. */
+  --pihole: #a78bfa;
+  --pihole-soft: rgb(167 139 250 / 14%);
+  --uptime: #2dd4bf;
+  --uptime-soft: rgb(45 212 191 / 12%);
+  --chart-total: #3a3a3a;
 }
 
 /* Light tokens. Repeated below for "system" when the OS is in light mode:
@@ -51,6 +57,11 @@
   --warn-on: #ffffff;
   --bad: #d64545;
   --popover-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+  --pihole: #7457d6;
+  --pihole-soft: rgb(116 87 214 / 10%);
+  --uptime: #0d9488;
+  --uptime-soft: rgb(13 148 136 / 9%);
+  --chart-total: #dcdcdc;
 }
 
 @media (prefers-color-scheme: light) {
@@ -75,6 +86,11 @@
     --warn-on: #ffffff;
     --bad: #d64545;
     --popover-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+    --pihole: #7457d6;
+    --pihole-soft: rgb(116 87 214 / 10%);
+    --uptime: #0d9488;
+    --uptime-soft: rgb(13 148 136 / 9%);
+    --chart-total: #dcdcdc;
   }
 }
 

@@ -47,10 +47,72 @@ public class HomeAssistantConnectorTests
 
         await Connector(http).FetchAsync(TestContext.Current.CancellationToken);
 
-        var request = http.Requests.Single().Request;
-        Assert.Equal("/api/states", request.RequestUri!.AbsolutePath);
+        var request = http.Requests.First(r => r.Path == "/api/states").Request;
         Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
         Assert.Equal("token-123", request.Headers.Authorization?.Parameter);
+    }
+
+    // What HA's template returns for the rooms/devices/integrations lookup.
+    private const string Metadata = """
+        [
+          { "entity_id": "light.kitchen", "area": "Kitchen", "device_id": "dev1", "device_name": "Kitchen light", "model": "H6046", "integration": "govee_light_local" },
+          { "entity_id": "light.hall", "area": null, "device_id": null, "device_name": null, "model": null, "integration": null },
+          { "entity_id": "media_player.living_room", "area": null, "device_id": "dev2", "device_name": "Living room  ", "model": "Nest Mini", "integration": "music_assistant" }
+        ]
+        """;
+
+    [Fact]
+    public async Task Fetch_AddsRoomDeviceAndIntegration_FromHAsTemplate()
+    {
+        var http = new FakeHttp(request => FakeHttp.Json(request.RequestUri!.AbsolutePath == "/api/template" ? Metadata : States));
+
+        var result = (HomeSummary)await Connector(http).FetchAsync(TestContext.Current.CancellationToken);
+
+        var kitchen = result.Entities.Single(e => e.EntityId == "light.kitchen");
+        Assert.Equal("Kitchen", kitchen.Area);
+        Assert.Equal("dev1", kitchen.DeviceId);
+        Assert.Equal("govee_light_local", kitchen.Integration);
+        Assert.Equal("Living room", result.Entities.Single(e => e.Domain == "media_player").DeviceName); // trimmed
+        Assert.Contains("is_hidden_entity", http.Requests.Single(r => r.Path == "/api/template").Body);
+    }
+
+    [Fact]
+    public async Task Fetch_EntityMissingFromTemplate_IsHiddenInHA_AndLeftOut()
+    {
+        // The template skips entities hidden in HA; light.hall isn't in this result.
+        var metadata = """[{ "entity_id": "light.kitchen", "area": "Kitchen" }]""";
+        var http = new FakeHttp(request => FakeHttp.Json(request.RequestUri!.AbsolutePath == "/api/template" ? metadata : States));
+
+        var result = (HomeSummary)await Connector(http).FetchAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["light.kitchen"], result.Entities.Select(e => e.EntityId));
+    }
+
+    [Fact]
+    public async Task Fetch_TemplateRefused_StillShowsEverything_WithoutRooms()
+    {
+        // A non-admin token can't render templates (HA answers 401 to /api/template only).
+        var http = new FakeHttp(request => request.RequestUri!.AbsolutePath == "/api/template"
+            ? FakeHttp.Status(HttpStatusCode.Forbidden)
+            : FakeHttp.Json(States));
+
+        var result = (HomeSummary)await Connector(http).FetchAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, result.Entities.Count);
+        Assert.All(result.Entities, e => Assert.Null(e.Area));
+    }
+
+    [Fact]
+    public async Task Fetch_CachesTheTemplate_ForAMinute()
+    {
+        var http = new FakeHttp(request => FakeHttp.Json(request.RequestUri!.AbsolutePath == "/api/template" ? Metadata : States));
+        var connector = Connector(http);
+
+        await connector.FetchAsync(TestContext.Current.CancellationToken);
+        await connector.FetchAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(http.Requests, r => r.Path == "/api/template");
+        Assert.Equal(2, http.Requests.Count(r => r.Path == "/api/states"));
     }
 
     [Fact]

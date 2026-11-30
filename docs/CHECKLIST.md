@@ -17,6 +17,13 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 **Releasing a new version** (until Phase 5 automates it), from the repo on the laptop: `git switch master; git pull` → `docker buildx build ... :<new number> --push "$PWD"` → set `newTag` in `deploy/kustomization.yaml` to the same number → `kubectl apply -k deploy/` → commit and push. Always a new number; never reuse a tag.
 
+## Home Assistant devices
+
+- [ ] **Govee H5083 smart plugs**: not reachable by HA's Govee integrations (*Govee lights local* is lights only, *Govee Bluetooth* is sensors only), and the box lists Wi-Fi and Bluetooth, not Matter. Options: Govee's cloud API through a HACS community integration (API key from the Govee Home app: profile → Settings → Apply for API Key), or swap them for TP-Link Kasa plugs like the HS103s. The Matter Server add-on isn't needed for these.
+- [ ] **Release `0.3.1`** after merging the rooms and Music PR (same release steps as above).
+- [ ] **Optional: tidy duplicates in HA**: hide the Google Cast copies of your speakers (Settings → Entities → ⚙ → Visible: off) if you don't use them; the dashboard's Music page already shows only Music Assistant's.
+- [ ] **Optional: give each speaker a room in HA**, so the Music page can show where each one is.
+
 ## Decisions waiting on you
 
 - [x] ~~How should the dashboard authenticate?~~ Decided Nov 30: one password, cookie sign-in in the API, for controls only; viewing stays open.

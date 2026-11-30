@@ -6,6 +6,7 @@ import { useSettings } from './settings'
 import { useWakeLock } from './useWakeLock'
 import ClusterPage from './views/ClusterPage'
 import HomePage from './views/HomePage'
+import MusicPage from './views/MusicPage'
 import PiHolePage from './views/PiHolePage'
 import SettingsPage from './views/SettingsPage'
 import StatusBoard from './views/StatusBoard'
@@ -75,6 +76,7 @@ function App() {
         />
       )}
       {route === 'home' && <HomePage health={health} home={home} auth={auth} />}
+      {route === 'music' && <MusicPage health={health} home={home} auth={auth} />}
       {route === 'cluster' && <ClusterPage health={health} nodes={nodes} />}
     </AdminShell>
   )
@@ -102,6 +104,7 @@ const ROUTES: Record<string, Page> = {
   '#/pihole': 'pihole',
   '#/uptime': 'uptime',
   '#/home': 'home',
+  '#/music': 'music',
 }
 
 // A handful of pages don't need a router library: the part of the URL after "#"

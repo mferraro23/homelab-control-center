@@ -863,7 +863,11 @@ a.nav-item:hover {
 
   .nav-group {
     flex-direction: row;
-    overflow-x: auto; /* five links can be wider than a phone */
+    overflow-x: auto; /* six links can be wider than a phone */
+  }
+
+  .nav-item {
+    white-space: nowrap; /* "Pi-hole" would break at its hyphen */
   }
 
   .nav-settings {
@@ -1028,5 +1032,164 @@ a.nav-item:hover {
 
 .toggle .switch[aria-busy='true'] {
   opacity: 0.6;
+  cursor: progress;
+}
+
+
+/* ---------- Home page: one card per room, one row per device ---------- */
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.room-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+
+.room-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  font-size: 13px;
+}
+
+.room-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.device-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.device-attn {
+  background: var(--warn-tint);
+}
+
+.device-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.device-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.device-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.device-state {
+  font-size: 13px;
+}
+
+/* A device's second switch (a Kasa plug's status LED): indented and smaller. */
+.device-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.switch-small {
+  width: 30px;
+  height: 16px;
+}
+
+.switch-small::after {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+}
+
+.switch-small:checked::after {
+  transform: translateX(14px);
+}
+
+/* ---------- Music page ---------- */
+
+.player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+
+.player-playing {
+  border-color: var(--accent);
+}
+
+.player-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.player-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--bg-raised);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
   cursor: progress;
 }

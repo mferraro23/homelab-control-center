@@ -41,6 +41,12 @@ export type HomeEntity = {
   state: string // "on", "off", "playing", "unavailable"...
   detail: string | null
   lastChanged: string | null
+  // From HA's registries; all null if HA wouldn't say (then it goes under "Other").
+  area: string | null // the room set in HA
+  deviceId: string | null // entities of one device (a plug and its LED) share this
+  deviceName: string | null
+  integration: string | null // "tplink", "govee_light_local", "music_assistant"...
+  model: string | null
 }
 
 export type HomeSummary = { entities: HomeEntity[] }

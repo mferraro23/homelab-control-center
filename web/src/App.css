@@ -32,6 +32,8 @@
   --uptime: #2dd4bf;
   --uptime-soft: rgb(45 212 191 / 12%);
   --chart-total: #3a3a3a;
+  /* Text in the accent colour. On dark, the accent itself reads fine. */
+  --pihole-text: var(--pihole);
 }
 
 /* Light tokens. Repeated below for "system" when the OS is in light mode:
@@ -62,6 +64,10 @@
   --uptime: #0d9488;
   --uptime-soft: rgb(13 148 136 / 9%);
   --chart-total: #dcdcdc;
+  /* On white, a light custom accent (amber, mint) is hard to read as text, so
+     Settings supplies a darker shade of it (--pihole-ink). Bars and fills keep
+     the bright one. */
+  --pihole-text: var(--pihole-ink, var(--pihole));
 }
 
 @media (prefers-color-scheme: light) {
@@ -91,6 +97,7 @@
     --uptime: #0d9488;
     --uptime-soft: rgb(13 148 136 / 9%);
     --chart-total: #dcdcdc;
+    --pihole-text: var(--pihole-ink, var(--pihole));
   }
 }
 
@@ -105,6 +112,10 @@
 
 * {
   box-sizing: border-box;
+  /* Thin scrollbars in the theme's own greys, instead of the operating system's
+     light-grey ones, which glare on the dark theme. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 body {
@@ -308,39 +319,43 @@ a.nav-item:hover {
   margin-bottom: 16px;
 }
 
-/* ---------- Node table ---------- */
+/* ---------- Node cards (Cluster page) ---------- */
 
-.node-table {
-  width: 100%;
-  border-collapse: collapse;
+.node-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
 }
 
-.node-table th {
-  padding: 0 12px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
+.node-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
 }
 
-.node-table td {
-  padding: 16px 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-
-.row-attn td {
+.node-card-attn {
+  border-color: var(--warn);
   background: var(--warn-tint);
 }
 
-.cell-node {
+.node-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+}
+
+.node-card-status {
+  margin-left: auto;
+}
+
+.node-card-why {
+  color: var(--warn-text);
+  font-size: 13px;
 }
 
 .node-name {
@@ -354,11 +369,17 @@ a.nav-item:hover {
   font-size: 12px;
 }
 
+/* "CPU  14%  [=====     ]" with the detail ("0.55 / 4 cores") under the bar. */
 .metric {
   display: grid;
-  grid-template-columns: 44px minmax(60px, 160px);
+  grid-template-columns: 56px 44px minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 2px 12px;
+}
+
+.metric-name {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .metric-value {
@@ -366,40 +387,12 @@ a.nav-item:hover {
 }
 
 .metric-detail {
-  grid-column: 2;
+  grid-column: 3;
   color: var(--muted);
   font-size: 12px;
-}
-
-.col-seen {
-  white-space: nowrap;
-  color: var(--muted);
 }
 
 /* ---------- Phase 4 pages: Pi-hole, Uptime, Home ---------- */
-
-/* Same look as the node table, without its phone layout (which is built for nodes). */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.data-table th {
-  padding: 0 12px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.data-table td {
-  padding: 14px 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
-}
 
 .entity-group + .entity-group {
   margin-top: 32px;
@@ -910,53 +903,6 @@ a.nav-item:hover {
 
   .content {
     padding: 24px 16px 48px;
-  }
-
-  /* The table turns into stacked rows: name + status, then CPU and memory side by side. */
-  .node-table thead {
-    display: none;
-  }
-
-  .node-table,
-  .node-table tbody {
-    display: block;
-  }
-
-  .node-table tr {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 20px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .node-table td {
-    padding: 0;
-    border: 0;
-    background: none !important;
-  }
-
-  .row-attn {
-    margin: 0 -16px;
-    padding: 16px !important;
-    background: var(--warn-tint);
-  }
-
-  .cell-status {
-    justify-self: end;
-  }
-
-  .col-seen,
-  .col-optional {
-    display: none;
-  }
-
-  .data-table td {
-    padding: 12px 8px;
-  }
-
-  .metric {
-    grid-template-columns: 40px 1fr;
   }
 
   /* Board: summary on top, nodes underneath. */
@@ -1493,12 +1439,56 @@ a.nav-item:hover {
   margin: 0;
 }
 
+.ma-frame-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 .ma-frame {
   width: 100%;
   height: max(520px, 70vh);
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg-sunken);
+  visibility: hidden; /* until it has loaded: the placeholder shows instead */
+}
+
+.ma-frame.is-loaded {
+  visibility: visible;
+}
+
+.ma-frame-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* No frame behind it (unreachable): the placeholder takes the frame's place. */
+.ma-frame-placeholder.is-standalone {
+  position: static;
+  min-height: max(520px, 70vh);
+}
+
+.board-main-fill .ma-frame-placeholder.is-standalone {
+  flex: 1;
+  min-height: 0;
+}
+
+.ma-frame-placeholder-hint {
+  max-width: 420px;
+  color: var(--faint);
+  font-size: 13px;
 }
 
 @media (max-width: 760px) {
@@ -1747,6 +1737,7 @@ a.nav-item:hover {
   min-height: 0;
 }
 
+.board-main-fill .ma-frame-compact .ma-frame-box,
 .board-main-fill .ma-frame-compact .ma-frame {
   flex: 1;
   height: auto;
@@ -1774,6 +1765,4 @@ a.nav-item:hover {
   margin-bottom: 12px;
 }
 
-.ma-frame-compact .hint {
-  display: none;
-}
+

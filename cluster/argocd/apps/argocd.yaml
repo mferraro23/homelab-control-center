@@ -1,0 +1,25 @@
+# Argo CD manages its own install (cluster/argocd/install/). Upgrading Argo CD
+# is a one-line change to the version there, merged like any other change.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mferraro23/homelab-control-center.git
+    targetRevision: master
+    path: cluster/argocd/install
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # Never delete parts of Argo CD automatically: a bad change could remove
+      # the thing that would fix it.
+      prune: false
+      selfHeal: true
+    syncOptions:
+      # Same reason as the first install: the CRDs are too big for client-side apply.
+      - ServerSideApply=true

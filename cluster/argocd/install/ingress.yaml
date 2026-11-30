@@ -1,0 +1,35 @@
+# https://argocd.lan → the Argo CD web UI. Same pattern as dash.lan: a lan-ca
+# certificate from cert-manager, HTTPS ends at Traefik. Needs argocd.lan →
+# 192.168.50.103 in Pi-hole's Local DNS. Until then:
+#   kubectl -n argocd port-forward svc/argocd-server 8080:80   → http://localhost:8080
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server
+  namespace: argocd
+  annotations:
+    cert-manager.io/cluster-issuer: lan-ca
+    traefik.ingress.kubernetes.io/router.middlewares: argocd-redirect-https@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: Argo CD
+    gethomepage.dev/description: Deploys the cluster from Git
+    gethomepage.dev/group: Homelab
+    gethomepage.dev/icon: argo-cd
+    gethomepage.dev/href: https://argocd.lan
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - argocd.lan
+      secretName: argocd-lan-tls # created and renewed by cert-manager
+  rules:
+    - host: argocd.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  name: http

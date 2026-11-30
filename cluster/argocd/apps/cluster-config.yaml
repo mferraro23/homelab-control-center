@@ -1,0 +1,26 @@
+# Cluster-wide config: the home certificate authority (cluster/cert-manager/).
+#
+# prune is off on purpose: deleting the root CA by accident would break HTTPS on
+# every .lan site and mean re-trusting a new root on every device. Removing
+# something from this folder is a deliberate `kubectl delete`.
+#
+# Not here: cluster/music-assistant/. Its EndpointSlice is a kind Argo CD skips
+# by default (resource.exclusions), so it stays applied by hand; it's one-off.
+# cert-manager itself was installed by hand from its release manifest.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-config
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mferraro23/homelab-control-center.git
+    targetRevision: master
+    path: cluster/cert-manager
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true

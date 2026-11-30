@@ -5,8 +5,8 @@
 #                        tagged with the short commit SHA, and commit that tag into
 #                        deploy/kustomization.yaml.
 #
-# Deploying is still `kubectl apply -k deploy/` by hand until Phase 6 (Argo CD).
-# Walkthrough: docs/phase-5-guide.md
+# Argo CD (cluster/argocd/) sees the new tag in Git and deploys it within ~3 min.
+# Walkthrough: docs/phase-5-guide.md, docs/phase-6-guide.md
 name: build
 
 on:
@@ -137,4 +137,4 @@ jobs:
           echo "### Image pushed" >> "$GITHUB_STEP_SUMMARY"
           echo "\`${IMAGE}:${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Deploy it: \`git pull\` then \`kubectl apply -k deploy/\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Argo CD deploys it to dash.lan within ~3 minutes: https://argocd.lan/applications/argocd/homelab-control-center" >> "$GITHUB_STEP_SUMMARY"

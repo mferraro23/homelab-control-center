@@ -4,13 +4,17 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Nov 30, 2026 (Phase 5 done, `d69625a` live; next is Phase 6).
+Last updated: Nov 30, 2026 (Phase 6 Argo CD installed, in review; `d69625a` live).
 
 ## Now
 
+- [ ] **Phase 6: merge the Argo CD PR, then once:** `git switch master; git pull` → `kubectl apply -f cluster/argocd/apps/root.yaml`. *Phase 6 guide steps 1 and 2.*
+- [ ] **Watch the first hands-off deploy**: the merge's CI run pushes a new image; within ~3 min `kubectl -n argocd get applications` shows all four `Synced`/`Healthy` and the pod runs the new SHA. *Step 3.* (Claude Code can check this for you.)
+- [ ] **Pi-hole DNS: `argocd.lan` → `192.168.50.103`**. *Step 4.*
+- [ ] **Sign in to Argo CD as `admin`, change the password, then delete `argocd-initial-admin-secret`**; save the new password in your password manager. *Step 5.*
 - [ ] **Delete the laptop's GHCR push token** once CI has pushed an image. Keep the cluster's pull token (`ghcr-pull`). *Step 4.*
 
-**Releasing a new version**, from either PC: merge a PR → wait for the `Deploy <sha> [skip ci]` commit on `master` → `git switch master; git pull` → `kubectl apply -k deploy/`. No Docker needed; CI builds and tags the image. Every deploy signs everyone out of the controls.
+**Releasing a new version** (once Phase 6 is merged): merge a PR. CI builds and tags the image, and Argo CD deploys it within ~3 minutes. Nothing to run. Rollback: revert the `Deploy <sha> [skip ci]` commit. Every deploy signs everyone out of the controls.
 
 ## Small open items
 
@@ -32,7 +36,6 @@ Last updated: Nov 30, 2026 (Phase 5 done, `d69625a` live; next is Phase 6).
 
 ## Later phases
 
-- [ ] **Phase 6 (GitOps, Argo CD):** next after Phase 5 lands.
 - [ ] **Phase 4 add-on, HTTPS for Home Assistant** (optional): Terminal & SSH add-on, copy the certificate, edit `configuration.yaml`, renewal reminder (~11 months).
 - [ ] **Phase 4 add-on, Sunshine/Moonlight** (optional): gaming PC host/IP, MAC, Sunshine admin login, WoL enabled in BIOS.
 - [ ] **Phase 7:** record the demo video.

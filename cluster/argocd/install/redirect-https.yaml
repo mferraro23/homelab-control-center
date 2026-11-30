@@ -1,0 +1,11 @@
+# HTTP → HTTPS for argocd.lan. A copy of deploy/redirect-https.yaml: Traefik
+# middlewares can't be shared across namespaces by default.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: argocd
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

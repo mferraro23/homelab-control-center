@@ -1,0 +1,41 @@
+# Argo CD itself: the upstream install, pinned to one version, plus our tweaks.
+#
+# First install (once, by hand; after that Argo CD manages this folder itself):
+#
+#   kubectl apply -k cluster/argocd/install --server-side --force-conflicts
+#
+# --server-side because Argo CD's CRDs are too big for the annotation that
+# plain (client-side) `kubectl apply` stores on each object.
+#
+# To upgrade Argo CD: change the version in the URL below and merge. The
+# "argocd" Application (../apps/argocd.yaml) applies it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/manifests/install.yaml
+  - ingress.yaml
+  - redirect-https.yaml
+
+patches:
+  # Traefik terminates HTTPS (with a lan-ca certificate) and talks plain HTTP to
+  # argocd-server inside the cluster, so argocd-server must not insist on TLS
+  # itself, or the browser gets stuck in a redirect loop.
+  - target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          server.insecure: "true"
+  # The address Argo CD tells people it lives at (used in links it generates).
+  - target:
+      kind: ConfigMap
+      name: argocd-cm
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          url: https://argocd.lan

@@ -15,7 +15,8 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 | 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
 | 5. CI | ✅ Done | Live as `d69625a`, the first CI-built image. `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. [`docs/phase-5-guide.md`](phase-5-guide.md) |
 | 6. GitOps | ✅ Done | Argo CD v3.6.3 at `https://argocd.lan` (`cluster/argocd/`), app of apps; live as `adca365`, the first image deployed with no `kubectl`. A merge now reaches `dash.lan` in ~5 to 10 min. [`docs/phase-6-guide.md`](phase-6-guide.md) |
-| 7. Portfolio polish | ⏭️ **Next** | README, diagram, CI badge, demo video. See Phase 7 below |
+| Before 7: Pi-hole controls + livelier board | 🔄 **In review** | Pause/resume with countdown, allow from the live "just blocked" feed, allow/deny lists, update blocklists; 24 h chart, ring, animated counters; Uptime sparklines. Tested against the real Pi-hole. [`docs/pihole-controls-guide.md`](pihole-controls-guide.md) |
+| 7. Portfolio polish | ⏭️ **Next** | README, diagram, CI badge, demo video. See Phase 7 below. Done after the Pi-hole work so screenshots show it |
 
 **Your open items live in [`docs/CHECKLIST.md`](CHECKLIST.md)**: everything that needs your machines, passwords or decisions. Tick them off there.
 

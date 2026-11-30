@@ -18,6 +18,7 @@ import '@fontsource/jetbrains-mono/300.css'
 import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'
 import './App.css'
+import './pihole.css'
 
 function App() {
   const { settings, effectiveLayout, layoutLockedByUrl, update, reset } = useSettings()
@@ -77,7 +78,7 @@ function App() {
 
   return (
     <AdminShell active={route} navOrder={settings.navOrder} onReorder={(navOrder) => update({ navOrder })}>
-      {route === 'pihole' && <PiHolePage health={health} pihole={pihole} />}
+      {route === 'pihole' && <PiHolePage health={health} pihole={pihole} auth={auth} />}
       {route === 'uptime' && (
         <UptimePage
           health={health}

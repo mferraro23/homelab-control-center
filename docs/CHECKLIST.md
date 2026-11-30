@@ -4,10 +4,11 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Nov 30, 2026 (Phase 6 done, `adca365` live; next is Phase 7).
+Last updated: Nov 30, 2026 (Phase 6 done; Pi-hole controls in review; then Phase 7).
 
 ## Now
 
+- [ ] **Merge the Pi-hole controls PR.** CI and Argo CD deploy it (~5 to 10 min). Then sign in again on the board (every deploy signs everyone out) and try **Pause 5 min → Resume** on the Services tab. *`docs/pihole-controls-guide.md`.*
 - [ ] **Delete the laptop's GHCR push token**: CI pushes images now. Keep the cluster's pull token (`ghcr-pull`). *Phase 5 guide step 4.*
 
 **Releasing a new version:** merge a PR. CI builds and tags the image, and Argo CD deploys it within ~3 minutes. Nothing to run. Rollback: revert the `Deploy <sha> [skip ci]` commit. Every deploy signs everyone out of the controls.

@@ -1,16 +1,17 @@
+import { type Auth } from '../auth'
+import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
-import { formatAgo, formatCount } from '../format'
 import { type Polled } from '../live'
 import { type PiHoleSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
 import { type Health } from './types'
 
-type Props = { health: Polled<Health>; pihole: Polled<PiHoleSummary> }
+type Props = { health: Polled<Health>; pihole: Polled<PiHoleSummary>; auth: Auth }
 
-// Pi-hole at a glance: is it blocking, and how much. The numbers are Pi-hole's own
-// (its "last 24 hours" window), read through the API with the app password.
-function PiHolePage({ health, pihole }: Props) {
-  const data = pihole.data
+// Pi-hole, run from here: pause or resume blocking, see what it's blocking right now
+// and let a domain through, keep your own allow/deny lists, and update the blocklists.
+// Viewing is open; changing anything needs the dashboard sign-in (Settings → Controls).
+function PiHolePage({ health, pihole, auth }: Props) {
   return (
     <>
       <header className="page-head">
@@ -26,37 +27,13 @@ function PiHolePage({ health, pihole }: Props) {
 
       <SourceMessage name="Pi-hole" source={pihole} />
 
-      {data && (
-        <>
-          <p className={`status lead ${data.blockingEnabled ? '' : 'text-warn'}`}>
-            <i className={`dot ${data.blockingEnabled ? 'dot-ok' : 'dot-warn'}`} aria-hidden="true" />
-            {data.blockingEnabled ? 'Blocking is on' : 'Blocking is off: ads and trackers are getting through'}
-          </p>
-
-          <dl className="stat-grid">
-            <Stat label="Queries" value={formatCount(data.queriesTotal)} note="last 24 hours" />
-            <Stat
-              label="Blocked"
-              value={formatCount(data.queriesBlocked)}
-              note={`${data.percentBlocked.toFixed(1)}% of queries`}
-            />
-            <Stat label="Active clients" value={formatCount(data.activeClients)} note="devices asking Pi-hole" />
-            <Stat
-              label="Blocklist"
-              value={formatCount(data.domainsOnBlocklist)}
-              note={
-                data.gravityUpdatedAt && pihole.updatedAt
-                  ? `domains, updated ${formatAgo(data.gravityUpdatedAt, pihole.updatedAt)}`
-                  : 'domains'
-              }
-            />
-          </dl>
-
-          <p className="hint">
-            Pausing blocking from here comes later: it changes something, so it waits for dashboard login.
-          </p>
-        </>
-      )}
+      <PiHoleOverview
+        pihole={pihole}
+        canControl={auth.controlsEnabled && auth.signedIn}
+        controlsEnabled={auth.controlsEnabled}
+        onSignedOut={auth.refresh}
+        variant="page"
+      />
     </>
   )
 }

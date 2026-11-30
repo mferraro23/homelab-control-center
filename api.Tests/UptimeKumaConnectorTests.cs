@@ -88,3 +88,22 @@ public class UptimeKumaConnectorTests
         Assert.Equal(3, result.Monitors.Count);
     }
 }
+
+public class UptimeKumaRecentBeatsTests
+{
+    [Fact]
+    public void Parse_KeepsTheLast30Heartbeats_OldestFirst()
+    {
+        var beats = string.Join(",", Enumerable.Range(1, 40).Select(i =>
+            $$"""{ "status": {{(i == 39 ? 0 : 1)}}, "time": "2026-11-30 14:00:{{i % 60:00}}.000", "msg": "", "ping": {{(i == 39 ? "null" : i + ".4")}} }"""));
+        var page = """{ "publicGroupList": [ { "name": "Net", "monitorList": [ { "id": 1, "name": "Router" } ] } ] }""";
+        var heartbeats = $$"""{ "heartbeatList": { "1": [ {{beats}} ] }, "uptimeList": {} }""";
+
+        var monitor = UptimeKumaConnector.Parse(JsonNode.Parse(page)!, JsonNode.Parse(heartbeats)!).Monitors.Single();
+
+        Assert.Equal(30, monitor.Recent.Count);
+        Assert.Equal(new UptimeBeat("up", 11), monitor.Recent[0]);
+        Assert.Equal(new UptimeBeat("down", null), monitor.Recent[^2]);
+        Assert.Equal(40, monitor.PingMs);
+    }
+}

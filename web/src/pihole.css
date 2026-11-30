@@ -1,0 +1,812 @@
+/* ============================================================
+   Pi-hole (desktop page and the board's Services tab), and the board's
+   Uptime tiles. Imported after App.css, so it uses its tokens.
+   Violet (--pihole) is Pi-hole's colour: the blocked bars, the ring, the feed.
+   Teal (--uptime) is Uptime Kuma's.
+   ============================================================ */
+
+.pihole {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.panel-head .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Rounded buttons for choices like "5 min" / "30 min". */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.pill:hover:not(:disabled) {
+  border-color: var(--pihole);
+  background: var(--pihole-soft);
+}
+
+.pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pill[aria-busy='true'] {
+  opacity: 1;
+  border-color: var(--pihole);
+  background: var(--pihole-soft);
+}
+
+.pill-primary {
+  border-color: var(--pihole);
+  background: var(--pihole);
+  color: #fff;
+}
+
+.pill-primary:hover:not(:disabled) {
+  background: var(--pihole);
+  filter: brightness(1.08);
+}
+
+.pill-quiet {
+  padding: 4px 12px;
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pill-icon {
+  flex: none;
+}
+
+.pill.is-spinning .pill-icon {
+  animation: spin 1s linear infinite;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pihole);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- Blocking on / paused ---------- */
+
+.blocking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(100deg, var(--pihole-soft), transparent 60%), var(--bg-sunken);
+}
+
+.blocking.is-paused {
+  border-color: var(--warn);
+  background: linear-gradient(100deg, var(--warn-tint), transparent 70%), var(--bg-sunken);
+}
+
+.blocking-state {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* A glowing dot that breathes while Pi-hole is protecting the network. */
+.blocking-orb {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pihole);
+  box-shadow: 0 0 12px var(--pihole);
+}
+
+.blocking-orb::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--pihole);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ripple 2.4s ease-out infinite;
+}
+
+.is-paused .blocking-orb {
+  background: var(--warn);
+  box-shadow: none;
+}
+
+.is-paused .blocking-orb::after {
+  animation: none;
+}
+
+.blocking-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.is-paused .blocking-title {
+  color: var(--warn-text);
+}
+
+.blocking-sub {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.blocking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.blocking-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.blocking-hint {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- Ring + numbers ---------- */
+
+.pihole-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+}
+
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* start filling from 12 o'clock */
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 9;
+}
+
+.ring-track {
+  stroke: var(--track);
+}
+
+.ring-fill {
+  stroke: var(--pihole);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ring.is-idle .ring-fill {
+  stroke: var(--faint);
+}
+
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ring-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pihole-numbers {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.pihole-number dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.pihole-number dd {
+  margin: 0;
+}
+
+.pihole-number-value {
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.pihole-number.is-accent .pihole-number-value {
+  color: var(--pihole);
+}
+
+.pihole-number-note {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+/* ---------- 24 h activity chart ---------- */
+
+.activity {
+  margin: 0;
+  padding: 14px 18px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+}
+
+.activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+
+.activity-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.swatch-total {
+  background: var(--chart-total);
+}
+
+.swatch-blocked {
+  background: var(--pihole);
+}
+
+.activity-chart {
+  display: block;
+  width: 100%;
+  height: 110px;
+}
+
+.activity-compact .activity-chart {
+  height: 70px;
+}
+
+.activity-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.activity-bar rect {
+  transition: y 0.6s ease, height 0.6s ease;
+}
+
+.bar-total {
+  fill: var(--chart-total);
+}
+
+.bar-blocked {
+  fill: var(--pihole);
+}
+
+.activity-bar:hover .bar-total {
+  fill: var(--muted);
+}
+
+/* The bucket being filled right now glows softly. */
+.activity-bar.is-latest .bar-blocked {
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.activity-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+/* ---------- Just blocked + top lists ---------- */
+
+.pihole-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 18px;
+}
+
+.pihole-tops {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.feed,
+.top,
+.lists,
+.gravity {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-sunken);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pihole);
+  animation: blink 1.6s ease-in-out infinite;
+}
+
+.feed-done {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.feed-list,
+.top-list,
+.list-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+
+.feed-item + .feed-item {
+  border-top: 1px solid var(--line);
+}
+
+.feed-item.is-new {
+  animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), flash 2.5s ease-out;
+}
+
+.feed-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.feed-domain {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-meta {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.feed-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.feed-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.top .eyebrow {
+  margin-bottom: 10px;
+}
+
+.top-item {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.top-item + .top-item {
+  margin-top: 3px;
+}
+
+/* The bar sits behind the text, sized to the count. */
+.top-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--pihole-soft);
+  transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.top-clients .top-bar {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.top-name,
+.top-count {
+  position: relative; /* above the bar */
+}
+
+.top-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-count {
+  color: var(--muted);
+}
+
+/* ---------- Your lists + blocklist update ---------- */
+
+.pihole-manage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.list-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.list-add .text-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.list-add .segmented {
+  margin: 0;
+}
+
+.list-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.list-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.list-title::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: 1px;
+}
+
+.list-deny .list-title::before {
+  background: var(--pihole);
+}
+
+.list-items {
+  max-height: 252px; /* about seven rows, then it scrolls */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.list-domain {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-empty {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.gravity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gravity-count {
+  font-weight: 500;
+}
+
+.gravity-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.gravity-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Board versions: bigger targets, section colours ---------- */
+
+.section-pihole > .section-eyebrow {
+  color: var(--pihole);
+}
+
+.section-uptime > .section-eyebrow {
+  color: var(--uptime);
+}
+
+.pihole-board .pill {
+  padding: 10px 18px;
+  font-size: 15px;
+}
+
+.pihole-board .pill-quiet {
+  padding: 7px 14px;
+  font-size: 14px;
+}
+
+.pihole-board .blocking-title {
+  font-size: 20px;
+}
+
+.pihole-board .pihole-number-value {
+  font-size: 30px;
+}
+
+.pihole-board .pihole-manage {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+/* ---------- Uptime tiles ---------- */
+
+.uptime-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.uptime-tile {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--uptime-soft), transparent 70%), var(--bg-sunken);
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.uptime-tile.board-tile-attn {
+  background: var(--warn-tint);
+}
+
+.uptime-24h {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+
+.spark-line {
+  fill: none;
+  stroke: var(--uptime);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.spark-area {
+  fill: var(--uptime-soft);
+}
+
+.board-tile-attn .spark-line {
+  stroke: var(--warn);
+}
+
+.board-tile-attn .spark-area {
+  fill: var(--warn-tint);
+}
+
+.spark-down {
+  fill: var(--bad);
+}
+
+/* A healthy service's dot pulses gently: the board is visibly alive. */
+.dot-pulse {
+  animation: pulse 2.4s ease-out infinite;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flash {
+  0% {
+    background: var(--pihole-soft);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .pihole-columns,
+  .pihole-board .pihole-manage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pihole-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pihole-hero .ring {
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blocking-orb::after,
+  .live-dot,
+  .dot-pulse,
+  .activity-bar.is-latest .bar-blocked,
+  .feed-item.is-new,
+  .pill.is-spinning .pill-icon {
+    animation: none;
+  }
+
+  .activity-bar,
+  .activity-bar rect,
+  .ring-fill,
+  .top-bar,
+  .pill {
+    transition: none;
+  }
+}

@@ -28,7 +28,13 @@ public record UptimeMonitor(
     string? Message,
     int? PingMs,
     DateTimeOffset? CheckedAt,
-    double? Uptime24h); // 0 to 1
+    double? Uptime24h) // 0 to 1
+{
+    // The last few heartbeats, oldest first: the tiles draw them as a latency sparkline.
+    public IReadOnlyList<UptimeBeat> Recent { get; init; } = [];
+}
+
+public record UptimeBeat(string Status, int? PingMs);
 
 public record UptimeSummary(string Title, IReadOnlyList<UptimeMonitor> Monitors);
 
@@ -79,7 +85,8 @@ public class UptimeKumaConnector(IHttpClientFactory httpFactory, IOptions<Uptime
                 if (monitor is null) continue;
                 var id = monitor["id"]!.GetValue<int>();
                 // The newest heartbeat is the last one in the list.
-                var latest = heartbeats["heartbeatList"]?[id.ToString(CultureInfo.InvariantCulture)]?.AsArray().LastOrDefault();
+                var beats = heartbeats["heartbeatList"]?[id.ToString(CultureInfo.InvariantCulture)]?.AsArray() ?? [];
+                var latest = beats.LastOrDefault();
                 var uptime = heartbeats["uptimeList"]?[$"{id}_24"];
 
                 monitors.Add(new UptimeMonitor(
@@ -88,9 +95,14 @@ public class UptimeKumaConnector(IHttpClientFactory httpFactory, IOptions<Uptime
                     Group: groupName,
                     Status: StatusName(latest?["status"]?.GetValue<int>()),
                     Message: NullIfEmpty(latest?["msg"]?.GetValue<string>()),
-                    PingMs: latest?["ping"] is JsonValue ping ? (int)Math.Round(ping.GetValue<double>()) : null,
+                    PingMs: Ping(latest?["ping"]),
                     CheckedAt: ParseTime(latest?["time"]?.GetValue<string>()),
-                    Uptime24h: uptime is JsonValue value ? value.GetValue<double>() : null));
+                    Uptime24h: uptime is JsonValue value ? value.GetValue<double>() : null)
+                {
+                    Recent = beats.TakeLast(RecentBeats).Where(b => b is not null)
+                        .Select(b => new UptimeBeat(StatusName(b!["status"]?.GetValue<int>()), Ping(b["ping"])))
+                        .ToList(),
+                });
             }
         }
 
@@ -98,6 +110,10 @@ public class UptimeKumaConnector(IHttpClientFactory httpFactory, IOptions<Uptime
             Title: page["config"]?["title"]?.GetValue<string>() ?? "Status",
             Monitors: monitors);
     }
+
+    private const int RecentBeats = 30;
+
+    private static int? Ping(JsonNode? ping) => ping is JsonValue value ? (int)Math.Round(value.GetValue<double>()) : null;
 
     // Kuma's heartbeat status codes.
     public static string StatusName(int? status) => status switch

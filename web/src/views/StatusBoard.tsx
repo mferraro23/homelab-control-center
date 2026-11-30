@@ -4,8 +4,10 @@ import IssueIcon from '../components/IssueIcon'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import Meter from '../components/Meter'
 import NowPlaying from '../components/NowPlaying'
+import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
 import { SourceMessage } from '../components/SourceStatus'
+import Sparkline from '../components/Sparkline'
 import {
   clusterUsage,
   cpuTotal,
@@ -16,7 +18,7 @@ import {
   readyCount,
   statusLabel,
 } from '../cluster'
-import { formatAgo, formatCores, formatCount, percentOf } from '../format'
+import { formatAgo, formatCores, percentOf } from '../format'
 import { musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
@@ -186,7 +188,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
               {label}
             </button>
           ))}
-          {auth.checked && auth.controlsEnabled && !auth.signedIn && (tab === 'home' || tab === 'music') && (
+          {auth.checked && auth.controlsEnabled && !auth.signedIn && (tab === 'home' || tab === 'music' || tab === 'services') && (
             <a className="board-signin" href="#/settings">
               Sign in to use the controls
             </a>
@@ -221,7 +223,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
           </>
         )}
 
-        {tab === 'services' && <BoardServices pihole={pihole} uptime={uptime} />}
+        {tab === 'services' && <BoardServices pihole={pihole} uptime={uptime} auth={auth} />}
 
         {tab === 'nodes' && (
         <>
@@ -256,52 +258,53 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
   )
 }
 
-// Pi-hole's numbers and every Uptime Kuma monitor as a tile, readable from across the room.
-function BoardServices({ pihole, uptime }: { pihole: Polled<PiHoleSummary>; uptime: Polled<UptimeSummary> }) {
+// Services tab: Pi-hole (with its controls, same as the desktop page) and every
+// Uptime Kuma monitor as a tile with a response-time sparkline, readable from
+// across the room. A down monitor turns its tile orange.
+function BoardServices({
+  pihole,
+  uptime,
+  auth,
+}: {
+  pihole: Polled<PiHoleSummary>
+  uptime: Polled<UptimeSummary>
+  auth: Auth
+}) {
   const monitors = uptime.data?.monitors ?? []
   return (
     <>
       {pihole.configured && (
-        <section className="board-section">
-          <h2 className="eyebrow">Pi-hole</h2>
+        <section className="board-section section-pihole">
+          <h2 className="eyebrow section-eyebrow">Pi-hole</h2>
           <SourceMessage name="Pi-hole" source={pihole} />
-          {pihole.data && (
-            <div className="board-tiles">
-              <div className={`board-tile ${pihole.data.blockingEnabled ? '' : 'board-tile-attn'}`}>
-                <span className="board-tile-label">Blocking</span>
-                <span className="board-tile-value">{pihole.data.blockingEnabled ? 'On' : 'Off'}</span>
-              </div>
-              <div className="board-tile">
-                <span className="board-tile-label">Blocked</span>
-                <span className="board-tile-value mono">{pihole.data.percentBlocked.toFixed(1)}%</span>
-              </div>
-              <div className="board-tile">
-                <span className="board-tile-label">Queries</span>
-                <span className="board-tile-value mono">{formatCount(pihole.data.queriesTotal)}</span>
-              </div>
-              <div className="board-tile">
-                <span className="board-tile-label">Clients</span>
-                <span className="board-tile-value mono">{pihole.data.activeClients}</span>
-              </div>
-            </div>
-          )}
+          <PiHoleOverview
+            pihole={pihole}
+            canControl={auth.controlsEnabled && auth.signedIn}
+            controlsEnabled={auth.controlsEnabled}
+            onSignedOut={auth.refresh}
+            variant="board"
+          />
         </section>
       )}
       {uptime.configured && (
-        <section className="board-section">
-          <h2 className="eyebrow">Uptime</h2>
+        <section className="board-section section-uptime">
+          <h2 className="eyebrow section-eyebrow">Uptime</h2>
           <SourceMessage name="Uptime Kuma" source={uptime} />
-          <div className="board-tiles">
+          <div className="board-tiles uptime-tiles">
             {monitors.map((monitor) => {
               const bad = needsAttention(monitor)
               return (
-                <div key={monitor.id} className={`board-tile ${bad ? 'board-tile-attn' : ''}`}>
+                <div key={monitor.id} className={`board-tile uptime-tile ${bad ? 'board-tile-attn' : ''} is-${monitor.status}`}>
                   <span className="board-tile-label">{monitor.name}</span>
                   <span className={`status ${bad ? 'text-warn' : ''}`}>
-                    <i className={`dot ${monitor.status === 'up' ? 'dot-ok' : bad ? 'dot-warn' : ''}`} aria-hidden="true" />
+                    <i className={`dot ${monitor.status === 'up' ? 'dot-ok dot-pulse' : bad ? 'dot-warn' : ''}`} aria-hidden="true" />
                     {monitorLabel(monitor)}
                     {monitor.pingMs !== null && <span className="mono text-faint"> · {monitor.pingMs} ms</span>}
                   </span>
+                  <Sparkline beats={monitor.recent ?? []} label={`${monitor.name} response times`} />
+                  {monitor.uptime24h !== null && (
+                    <span className="uptime-24h mono">{(monitor.uptime24h * 100).toFixed(monitor.uptime24h >= 0.9995 ? 0 : 1)}% · 24 h</span>
+                  )}
                 </div>
               )
             })}

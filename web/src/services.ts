@@ -38,7 +38,15 @@ export function serviceAlerts(
 
   if (pihole.configured) {
     if (pihole.data && !pihole.data.blockingEnabled) {
-      alerts.push({ key: 'pihole-off', title: 'Pi-hole', problem: 'not blocking', detail: 'Ad blocking is turned off.' })
+      const timer = pihole.data.blockingTimerSeconds
+      alerts.push({
+        key: 'pihole-off',
+        title: 'Pi-hole',
+        problem: timer ? 'paused' : 'not blocking',
+        detail: timer
+          ? `Ad blocking comes back on in about ${Math.max(1, Math.round(timer / 60))} min.`
+          : 'Ad blocking is turned off until someone resumes it.',
+      })
     }
     if (pihole.error) {
       alerts.push({ key: 'pihole-error', title: 'Pi-hole', problem: pihole.data ? 'data is stale' : 'unreachable', detail: pihole.error })

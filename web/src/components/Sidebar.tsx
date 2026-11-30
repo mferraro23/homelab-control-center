@@ -1,15 +1,26 @@
-export type Page = 'cluster' | 'pihole' | 'uptime' | 'home' | 'music' | 'settings'
+import { useState } from 'react'
+import { NAV_LABELS, type NavPage } from '../settings'
 
-const PAGES: { page: Page; href: string; label: string }[] = [
-  { page: 'cluster', href: '#/', label: 'Cluster' },
-  { page: 'pihole', href: '#/pihole', label: 'Pi-hole' },
-  { page: 'uptime', href: '#/uptime', label: 'Uptime' },
-  { page: 'home', href: '#/home', label: 'Home' },
-  { page: 'music', href: '#/music', label: 'Music' },
-]
+export type Page = NavPage | 'settings'
 
-// The admin layout's navigation.
-function Sidebar({ active }: { active: Page }) {
+type Props = {
+  active: Page
+  order: NavPage[] // saved per device (Settings → Sidebar)
+  onReorder: (order: NavPage[]) => void
+}
+
+// The admin layout's navigation, in the order this device saved. Drag an item to
+// move it (mouse); on touch screens or with the keyboard, use Settings → Sidebar.
+function Sidebar({ active, order, onReorder }: Props) {
+  const [dragging, setDragging] = useState<NavPage | null>(null)
+  const [over, setOver] = useState<NavPage | null>(null)
+
+  function drop(target: NavPage) {
+    if (dragging && dragging !== target) onReorder(moveBefore(order, dragging, target))
+    setDragging(null)
+    setOver(null)
+  }
+
   return (
     <nav className="sidebar" aria-label="Main">
       <a className="brand" href="#/">
@@ -17,9 +28,34 @@ function Sidebar({ active }: { active: Page }) {
         Homelab
       </a>
       <div className="nav-group">
-        {PAGES.map(({ page, href, label }) => (
-          <a key={page} href={href} className="nav-item" aria-current={active === page ? 'page' : undefined}>
-            {label}
+        {order.map((page) => (
+          <a
+            key={page}
+            href={`#/${page}`}
+            className={`nav-item ${over === page && dragging !== page ? 'nav-drop' : ''} ${dragging === page ? 'nav-dragging' : ''}`}
+            aria-current={active === page ? 'page' : undefined}
+            draggable
+            title="Drag to reorder"
+            onDragStart={(event) => {
+              setDragging(page)
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', page) // Firefox won't start a drag without data
+            }}
+            onDragOver={(event) => {
+              event.preventDefault() // allows dropping here
+              setOver(page)
+            }}
+            onDragLeave={() => setOver((current) => (current === page ? null : current))}
+            onDrop={(event) => {
+              event.preventDefault()
+              drop(page)
+            }}
+            onDragEnd={() => {
+              setDragging(null)
+              setOver(null)
+            }}
+          >
+            {NAV_LABELS[page]}
           </a>
         ))}
       </div>
@@ -32,6 +68,16 @@ function Sidebar({ active }: { active: Page }) {
       </a>
     </nav>
   )
+}
+
+// Moves `item` to where `target` is: dragging down puts it after the target,
+// dragging up puts it before, which is what the drop line under the cursor suggests.
+function moveBefore(order: NavPage[], item: NavPage, target: NavPage): NavPage[] {
+  const from = order.indexOf(item)
+  const to = order.indexOf(target)
+  const next = order.filter((p) => p !== item)
+  next.splice(to, 0, item)
+  return from === to ? order : next
 }
 
 // Nine dots, four of them dimmed: a cluster with some nodes busy.

@@ -14,6 +14,34 @@ export type Settings = {
   // and where Music Assistant's own app is, shown below it.
   musicPlayer: string | null
   musicAssistantUrl: string
+  // Which tab the status board shows; the wall tablet keeps its choice.
+  boardTab: BoardTab
+  // The sidebar's order on this device. The first one is the page "/" opens.
+  navOrder: NavPage[]
+}
+
+export type BoardTab = 'home' | 'music' | 'nodes' | 'services'
+
+export type NavPage = 'home' | 'music' | 'cluster' | 'uptime' | 'pihole'
+
+export const NAV_LABELS: Record<NavPage, string> = {
+  home: 'Home',
+  music: 'Music',
+  cluster: 'Cluster',
+  uptime: 'Uptime',
+  pihole: 'Pi-hole',
+}
+
+// Everyday pages first (the house), then the homelab ones.
+export const DEFAULT_NAV_ORDER: NavPage[] = ['home', 'music', 'cluster', 'uptime', 'pihole']
+
+// Whatever was saved, cleaned up: unknown entries dropped, duplicates removed, and
+// any page added in a later version appended, so an old saved order never hides it.
+function navOrderFrom(value: unknown): NavPage[] {
+  const known = Array.isArray(value)
+    ? value.filter((p, i, all): p is NavPage => p in NAV_LABELS && all.indexOf(p) === i)
+    : []
+  return [...known, ...DEFAULT_NAV_ORDER.filter((p) => !known.includes(p))]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +52,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenMonitors: [],
   musicPlayer: null,
   musicAssistantUrl: 'https://music.lan',
+  boardTab: 'home',
+  navOrder: DEFAULT_NAV_ORDER,
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -62,6 +92,10 @@ function load(): Settings {
       ? saved.hiddenMonitors.filter((id): id is number => Number.isInteger(id))
       : [],
     musicPlayer: typeof saved.musicPlayer === 'string' ? saved.musicPlayer : null,
+    boardTab: (['home', 'music', 'nodes', 'services'] as unknown[]).includes(saved.boardTab)
+      ? (saved.boardTab as BoardTab)
+      : DEFAULT_SETTINGS.boardTab,
+    navOrder: navOrderFrom(saved.navOrder),
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)

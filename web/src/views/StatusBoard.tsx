@@ -1,6 +1,10 @@
+import { type Auth } from '../auth'
 import Clock from '../components/Clock'
 import IssueIcon from '../components/IssueIcon'
 import Meter from '../components/Meter'
+import NowPlaying from '../components/NowPlaying'
+import RoomGrid from '../components/RoomGrid'
+import { SourceMessage } from '../components/SourceStatus'
 import {
   clusterUsage,
   cpuTotal,
@@ -11,10 +15,12 @@ import {
   readyCount,
   statusLabel,
 } from '../cluster'
-import { formatAgo, formatCores, percentOf } from '../format'
+import { formatAgo, formatCores, formatCount, percentOf } from '../format'
+import { musicPlayers, pickPlayer, roomsFrom, stateLabel } from '../home'
+import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
-import { serviceAlerts } from '../services'
+import { monitorLabel, needsAttention, serviceAlerts } from '../services'
 import { type HomeSummary, type PiHoleSummary, type UptimeSummary } from '../types/Snapshot'
 import { ApiState, NodesState } from './ClusterPage'
 import { type Health } from './types'
@@ -25,16 +31,37 @@ type Props = {
   pihole: Polled<PiHoleSummary>
   uptime: Polled<UptimeSummary>
   home: Polled<HomeSummary>
-  clock: '12h' | '24h'
+  auth: Auth
+  settings: Settings
+  update: (changes: Partial<Settings>) => void
 }
+
+const TABS: { tab: BoardTab; label: string }[] = [
+  { tab: 'home', label: 'Home' },
+  { tab: 'music', label: 'Music' },
+  { tab: 'nodes', label: 'Nodes' },
+  { tab: 'services', label: 'Services' },
+]
 
 const GIB = 1024 ** 3
 const gib = (bytes: number) => (bytes / GIB).toFixed(1)
 const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed(1)}%`)
 
 // Layout C: for a wall-mounted tablet. The left column is readable from across
-// the room (clock, totals, what needs attention); the right has the detail.
-function StatusBoard({ health, nodes, pihole, uptime, home, clock }: Props) {
+// the room (clock, totals, what needs attention). The right has big tabs: Home
+// (lights by room), Music (now playing), Nodes and Services. The tablet remembers
+// which tab it was on. Switches and playback need the same sign-in as elsewhere
+// (Settings → Controls), once per device.
+function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, update }: Props) {
+  const clock = settings.clock
+  const tab = settings.boardTab
+  const canControl = auth.controlsEnabled && auth.signedIn
+  const rooms = roomsFrom(home.data?.entities ?? [])
+  const lightsOn = rooms.reduce((sum, room) => sum + room.onCount, 0)
+  const lightsTotal = rooms.reduce((sum, room) => sum + room.devices.length, 0)
+  const players = musicPlayers(home.data?.entities ?? [])
+  const player = pickPlayer(players, settings.musicPlayer)
+  const nowPlaying = players.find((p) => p.state === 'playing')
   const list = byName(nodes.data ?? [])
   const attention = list.filter((node) => node.status !== 'Ready')
   // While the live connection is down, every source has the same error; the
@@ -73,6 +100,20 @@ function StatusBoard({ health, nodes, pihole, uptime, home, clock }: Props) {
               <dd className="mono">
                 {pihole.data ? (pihole.data.blockingEnabled ? pct(pihole.data.percentBlocked) : 'off') : 'n/a'}
               </dd>
+            </div>
+          )}
+          {home.configured && lightsTotal > 0 && (
+            <div>
+              <dt>Devices on</dt>
+              <dd className="mono">
+                {lightsOn} / {lightsTotal}
+              </dd>
+            </div>
+          )}
+          {nowPlaying?.media?.title && (
+            <div>
+              <dt>Playing</dt>
+              <dd className="board-playing">{nowPlaying.media.title}</dd>
             </div>
           )}
           {uptime.configured && (
@@ -130,6 +171,77 @@ function StatusBoard({ health, nodes, pihole, uptime, home, clock }: Props) {
       </aside>
 
       <main className="board-main">
+        <nav className="board-tabs" aria-label="Board">
+          {TABS.map(({ tab: t, label }) => (
+            <button
+              key={t}
+              type="button"
+              className="board-tab"
+              aria-current={tab === t ? 'page' : undefined}
+              onClick={() => update({ boardTab: t })}
+            >
+              {label}
+            </button>
+          ))}
+          {auth.checked && auth.controlsEnabled && !auth.signedIn && (tab === 'home' || tab === 'music') && (
+            <a className="board-signin" href="#/settings">
+              Sign in to use the controls
+            </a>
+          )}
+        </nav>
+
+        {tab === 'home' && (
+          <>
+            <SourceMessage name="Home Assistant" source={home} />
+            {rooms.length > 0 && <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />}
+          </>
+        )}
+
+        {tab === 'music' && (
+          <>
+            <SourceMessage name="Home Assistant" source={home} />
+            {player ? (
+              <>
+                <NowPlaying
+                  player={player}
+                  players={players}
+                  onSelect={(entityId) => update({ musicPlayer: entityId })}
+                  canControl={canControl}
+                  showSignInHint={false}
+                  onSignedOut={auth.refresh}
+                />
+                {/* One tap to switch speakers: easier than a dropdown on a wall. */}
+                <h2 className="eyebrow board-subhead">Speakers</h2>
+                <div className="board-tiles">
+                  {players
+                    .filter((p) => p.state !== 'unavailable')
+                    .map((p) => (
+                      <button
+                        key={p.entityId}
+                        type="button"
+                        className={`board-tile board-tile-button ${p.entityId === player.entityId ? 'board-tile-selected' : ''}`}
+                        aria-pressed={p.entityId === player.entityId}
+                        onClick={() => update({ musicPlayer: p.entityId })}
+                      >
+                        <span className="board-tile-name">{p.name}</span>
+                        <span className="status text-faint">
+                          <i className={`dot ${p.state === 'playing' ? 'dot-ok' : ''}`} aria-hidden="true" />
+                          {p.state === 'playing' && p.media?.title ? p.media.title : stateLabel(p.state)}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </>
+            ) : (
+              home.data && <p className="empty">No Music Assistant players.</p>
+            )}
+          </>
+        )}
+
+        {tab === 'services' && <BoardServices pihole={pihole} uptime={uptime} />}
+
+        {tab === 'nodes' && (
+        <>
         <div className="board-head">
           <h1>Nodes</h1>
           {nodes.updatedAt && (
@@ -154,8 +266,66 @@ function StatusBoard({ health, nodes, pihole, uptime, home, clock }: Props) {
             ))}
           </div>
         )}
+        </>
+        )}
       </main>
     </div>
+  )
+}
+
+// Pi-hole's numbers and every Uptime Kuma monitor as a tile, readable from across the room.
+function BoardServices({ pihole, uptime }: { pihole: Polled<PiHoleSummary>; uptime: Polled<UptimeSummary> }) {
+  const monitors = uptime.data?.monitors ?? []
+  return (
+    <>
+      {pihole.configured && (
+        <section className="board-section">
+          <h2 className="eyebrow">Pi-hole</h2>
+          <SourceMessage name="Pi-hole" source={pihole} />
+          {pihole.data && (
+            <div className="board-tiles">
+              <div className={`board-tile ${pihole.data.blockingEnabled ? '' : 'board-tile-attn'}`}>
+                <span className="board-tile-label">Blocking</span>
+                <span className="board-tile-value">{pihole.data.blockingEnabled ? 'On' : 'Off'}</span>
+              </div>
+              <div className="board-tile">
+                <span className="board-tile-label">Blocked</span>
+                <span className="board-tile-value mono">{pihole.data.percentBlocked.toFixed(1)}%</span>
+              </div>
+              <div className="board-tile">
+                <span className="board-tile-label">Queries</span>
+                <span className="board-tile-value mono">{formatCount(pihole.data.queriesTotal)}</span>
+              </div>
+              <div className="board-tile">
+                <span className="board-tile-label">Clients</span>
+                <span className="board-tile-value mono">{pihole.data.activeClients}</span>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      {uptime.configured && (
+        <section className="board-section">
+          <h2 className="eyebrow">Uptime</h2>
+          <SourceMessage name="Uptime Kuma" source={uptime} />
+          <div className="board-tiles">
+            {monitors.map((monitor) => {
+              const bad = needsAttention(monitor)
+              return (
+                <div key={monitor.id} className={`board-tile ${bad ? 'board-tile-attn' : ''}`}>
+                  <span className="board-tile-label">{monitor.name}</span>
+                  <span className={`status ${bad ? 'text-warn' : ''}`}>
+                    <i className={`dot ${monitor.status === 'up' ? 'dot-ok' : bad ? 'dot-warn' : ''}`} aria-hidden="true" />
+                    {monitorLabel(monitor)}
+                    {monitor.pingMs !== null && <span className="mono text-faint"> · {monitor.pingMs} ms</span>}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+    </>
   )
 }
 

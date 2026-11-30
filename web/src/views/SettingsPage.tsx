@@ -4,7 +4,7 @@ import { EntityToggle } from '../components/EntityControls'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
-import { type Settings } from '../settings'
+import { DEFAULT_NAV_ORDER, NAV_LABELS, type NavPage, type Settings } from '../settings'
 import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
@@ -121,6 +121,8 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         />
       </section>
 
+      <SidebarSettings order={settings.navOrder} update={update} />
+
       <ControlsSettings auth={auth} />
 
       <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
@@ -133,6 +135,57 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         Reset to defaults
       </button>
     </>
+  )
+}
+
+// The sidebar's order, with buttons: works on touch screens and with the keyboard,
+// where dragging in the sidebar doesn't. The top page is what "/" opens.
+function SidebarSettings({ order, update }: { order: NavPage[]; update: (changes: Partial<Settings>) => void }) {
+  const move = (index: number, by: -1 | 1) => {
+    const next = [...order]
+    ;[next[index], next[index + by]] = [next[index + by], next[index]]
+    update({ navOrder: next })
+  }
+  const isDefault = order.join() === DEFAULT_NAV_ORDER.join()
+  return (
+    <section className="settings-section">
+      <h2 className="eyebrow">Sidebar</h2>
+      <p className="hint">
+        Drag pages in the sidebar to reorder them, or use the arrows here. The top one opens when you go to the
+        dashboard&apos;s address. Saved in this browser.
+      </p>
+      <ol className="order-list">
+        {order.map((page, index) => (
+          <li key={page} className="order-item">
+            <span className="order-num num">{index + 1}</span>
+            <span className="order-name">{NAV_LABELS[page]}</span>
+            <button
+              type="button"
+              className="icon-button icon-button-quiet"
+              aria-label={`Move ${NAV_LABELS[page]} up`}
+              disabled={index === 0}
+              onClick={() => move(index, -1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="icon-button icon-button-quiet"
+              aria-label={`Move ${NAV_LABELS[page]} down`}
+              disabled={index === order.length - 1}
+              onClick={() => move(index, 1)}
+            >
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+      {!isDefault && (
+        <button type="button" className="button-quiet" onClick={() => update({ navOrder: DEFAULT_NAV_ORDER })}>
+          Default order
+        </button>
+      )}
+    </section>
   )
 }
 

@@ -1475,3 +1475,180 @@ a.nav-item:hover {
     margin-left: 0;
   }
 }
+
+
+/* ---------- Status board tabs (wall tablet) ---------- */
+
+.board-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+/* Big enough to hit from arm's length on a wall. */
+.board-tab {
+  min-width: 96px;
+  padding: 12px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.board-tab[aria-current='page'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.board-signin {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.board-playing {
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Switches and buttons a size up on the board. */
+.board .switch {
+  transform: scale(1.25);
+  transform-origin: right center;
+}
+
+.board .device {
+  padding: 14px 16px;
+}
+
+.board .device-name {
+  font-size: 16px;
+}
+
+.board .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.board .icon-button-quiet {
+  width: 36px;
+  height: 36px;
+}
+
+.board .room-grid {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+.board-section + .board-section {
+  margin-top: 28px;
+}
+
+.board-section .eyebrow {
+  margin: 0 0 10px;
+}
+
+.board-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.board-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+
+.board-tile-attn {
+  border-color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.board-tile-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.board-tile-value {
+  font-size: 22px;
+  font-weight: 500;
+}
+
+
+/* ---------- Sidebar: drag to reorder ---------- */
+
+.nav-item[draggable='true'] {
+  cursor: grab;
+}
+
+.nav-dragging {
+  opacity: 0.4;
+}
+
+/* Where the dragged page will land. */
+.nav-drop {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* Settings → Sidebar */
+.order-list {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.order-num {
+  width: 20px;
+  color: var(--faint);
+}
+
+.order-name {
+  flex: 1;
+}
+
+.icon-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ---------- Board: speaker tiles ---------- */
+
+.board-subhead {
+  margin: 24px 0 10px;
+}
+
+.board-tile-button {
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.board-tile-selected {
+  border-color: var(--accent);
+}
+
+.board-tile-name {
+  font-weight: 500;
+}

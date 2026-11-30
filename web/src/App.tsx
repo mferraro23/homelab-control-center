@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Sidebar, { type Page } from './components/Sidebar'
 import { fromSource, type Polled, useLiveSnapshot } from './live'
 import { useAuth } from './auth'
-import { useSettings } from './settings'
+import { type NavPage, useSettings } from './settings'
 import { useWakeLock } from './useWakeLock'
 import ClusterPage from './views/ClusterPage'
 import HomePage from './views/HomePage'
@@ -21,7 +21,7 @@ import './App.css'
 
 function App() {
   const { settings, effectiveLayout, layoutLockedByUrl, update, reset } = useSettings()
-  const route = useHashRoute()
+  const route = useHashRoute() ?? settings.navOrder[0]
 
   // The live connection lives here, above the views, so switching pages or
   // layouts keeps the data instead of starting from "Loading…" again.
@@ -44,7 +44,7 @@ function App() {
 
   if (route === 'settings') {
     return (
-      <AdminShell active="settings">
+      <AdminShell active="settings" navOrder={settings.navOrder} onReorder={(navOrder) => update({ navOrder })}>
         <SettingsPage
           settings={settings}
           layoutLockedByUrl={layoutLockedByUrl}
@@ -62,12 +62,21 @@ function App() {
   // The status board is a single screen for the wall; it ignores the other pages.
   if (effectiveLayout === 'board') {
     return (
-      <StatusBoard health={health} nodes={nodes} pihole={pihole} uptime={uptime} home={home} clock={settings.clock} />
+      <StatusBoard
+        health={health}
+        nodes={nodes}
+        pihole={pihole}
+        uptime={uptime}
+        home={home}
+        auth={auth}
+        settings={settings}
+        update={update}
+      />
     )
   }
 
   return (
-    <AdminShell active={route}>
+    <AdminShell active={route} navOrder={settings.navOrder} onReorder={(navOrder) => update({ navOrder })}>
       {route === 'pihole' && <PiHolePage health={health} pihole={pihole} />}
       {route === 'uptime' && (
         <UptimePage
@@ -85,10 +94,20 @@ function App() {
   )
 }
 
-function AdminShell({ active, children }: { active: Page; children: React.ReactNode }) {
+function AdminShell({
+  active,
+  navOrder,
+  onReorder,
+  children,
+}: {
+  active: Page
+  navOrder: NavPage[]
+  onReorder: (order: NavPage[]) => void
+  children: React.ReactNode
+}) {
   return (
     <div className="shell">
-      <Sidebar active={active} />
+      <Sidebar active={active} order={navOrder} onReorder={onReorder} />
       <main className="content">{children}</main>
     </div>
   )
@@ -104,6 +123,7 @@ function withoutHidden(uptime: Polled<UptimeSummary>, hidden: number[]): Polled<
 
 const ROUTES: Record<string, Page> = {
   '#/settings': 'settings',
+  '#/cluster': 'cluster',
   '#/pihole': 'pihole',
   '#/uptime': 'uptime',
   '#/home': 'home',
@@ -111,15 +131,16 @@ const ROUTES: Record<string, Page> = {
 }
 
 // A handful of pages don't need a router library: the part of the URL after "#"
-// picks the page, and the browser's back button works for free.
-function useHashRoute(): Page {
+// picks the page, and the browser's back button works for free. No page in the
+// address ("/" or "#/") means the first one in this device's sidebar order.
+function useHashRoute(): Page | null {
   const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
-  return ROUTES[hash] ?? 'cluster'
+  return ROUTES[hash] ?? null
 }
 
 export default App

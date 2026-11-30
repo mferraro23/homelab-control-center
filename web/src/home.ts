@@ -114,3 +114,11 @@ export function stateLabel(state: string): string {
 export function rgbCss(rgb: [number, number, number]): string {
   return `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`
 }
+
+// The player the now-playing bar controls: the one chosen on this device if it still
+// exists, else whatever is playing, else the first.
+export function pickPlayer(players: HomeEntity[], chosen: string | null): HomeEntity | null {
+  return (
+    players.find((p) => p.entityId === chosen) ?? players.find((p) => p.state === 'playing') ?? players[0] ?? null
+  )
+}

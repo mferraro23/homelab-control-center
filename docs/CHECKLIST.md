@@ -21,9 +21,9 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 - [ ] **Remove the broken LaggAt "Govee" integration** if it's still installed (goveelife replaced it).
 - [x] Govee H5083 plugs working through **goveelife** (Nov 30).
-- [ ] **Add `music.lan` → `192.168.50.103` in Pi-hole** (Local DNS). The route and certificate are already on the cluster (`cluster/music-assistant/music-lan.yaml`, applied Nov 30).
-- [ ] **Release `0.3.2`** after merging the light-controls and Music PRs: LED switches in Settings, light colors and effects, the now-playing bar and embedded Music Assistant (same release steps as above).
-- [ ] **Sign in to Music Assistant** once inside the dashboard's Music page on each device (it has its own login).
+- [ ] **Sign in to Music Assistant** once inside the dashboard's Music page on each device, with a Music Assistant username and password ("Sign in with Home Assistant" is blocked inside the embed; HA refuses to be framed).
+- [ ] **Release `0.3.3`** after merging the tablet-board PR: Home/Music/Nodes/Services tabs on the status board, and the reorderable sidebar.
+- [ ] **Optional: disable Michael's Mac mini in Music Assistant** (player ⋮ → settings → Enabled off) so AirPlay discovery stops re-adding it.
 - [ ] **Optional: tidy duplicates in HA**: hide the Google Cast copies of your speakers (Settings → Entities → ⚙ → Visible: off) if you don't use them; the dashboard's Music page already shows only Music Assistant's.
 - [ ] **Optional: give each speaker a room in HA**, so the Music page can show where each one is.
 
@@ -49,6 +49,7 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Done
 
+- [x] Light controls, LED switches in Settings, and the Music page (now playing + embedded Music Assistant at `music.lan`) released as `0.3.2`; `music.lan` in Pi-hole (Nov 30).
 - [x] Rooms layout and Music page released as `0.3.1` (Nov 30).
 - [x] PR #6 merged; `0.2.2` live on `dash.lan`, including the health link redirect for browsers (Nov 30).
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.

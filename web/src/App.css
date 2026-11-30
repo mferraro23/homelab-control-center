@@ -239,15 +239,6 @@ a.nav-item:hover {
   box-shadow: inset 2px 0 0 var(--text);
 }
 
-.nav-soon {
-  color: var(--faint);
-  cursor: default;
-}
-
-.nav-soon small {
-  font-size: 11px;
-}
-
 .nav-settings {
   margin-top: auto; /* pinned to the bottom of the sidebar */
 }
@@ -366,6 +357,86 @@ a.nav-item:hover {
 
 .col-seen {
   white-space: nowrap;
+  color: var(--muted);
+}
+
+/* ---------- Phase 4 pages: Pi-hole, Uptime, Home ---------- */
+
+/* Same look as the node table, without its phone layout (which is built for nodes). */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.data-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.entity-group + .entity-group {
+  margin-top: 32px;
+}
+
+.entity-group .eyebrow {
+  margin: 0 0 4px;
+}
+
+.lead {
+  margin: 0 0 24px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1px;
+  margin: 0 0 24px;
+  background: var(--line); /* the 1px gaps become dividers */
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  background: var(--bg);
+}
+
+.stat dt {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.stat-note {
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -790,8 +861,9 @@ a.nav-item:hover {
     border: 0;
   }
 
-  .nav-soon {
-    display: none;
+  .nav-group {
+    flex-direction: row;
+    overflow-x: auto; /* five links can be wider than a phone */
   }
 
   .nav-settings {
@@ -836,8 +908,13 @@ a.nav-item:hover {
     justify-self: end;
   }
 
-  .col-seen {
+  .col-seen,
+  .col-optional {
     display: none;
+  }
+
+  .data-table td {
+    padding: 12px 8px;
   }
 
   .metric {
@@ -877,4 +954,15 @@ a.nav-item:hover {
   .board-row .status {
     justify-self: end;
   }
+}
+
+/* "2 hidden · change in Settings" next to the up count on the Uptime page. */
+.hidden-note {
+  margin-left: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.hidden-note:hover {
+  color: var(--text);
 }

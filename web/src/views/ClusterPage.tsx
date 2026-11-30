@@ -3,7 +3,7 @@ import Meter from '../components/Meter'
 import { byName, displayRoles, readyCount, statusLabel } from '../cluster'
 import { formatAgo, formatCores, formatGiB, percentOf } from '../format'
 import { type NodeSummary } from '../types/NodeSummary'
-import { type Polled } from '../usePolledJson'
+import { type Polled } from '../live'
 import { type Health } from './types'
 
 type Props = { health: Polled<Health>; nodes: Polled<NodeSummary[]> }

@@ -5,17 +5,19 @@ import { useCallback, useEffect, useState } from 'react'
 export type Settings = {
   layout: 'admin' | 'board'
   theme: 'dark' | 'light' | 'system'
-  refreshSeconds: 5 | 10 | 30 | 60
   clock: '12h' | '24h'
   keepAwake: boolean
+  // Uptime Kuma monitor IDs not to show on this device. IDs, not names: a monitor
+  // renamed in Kuma stays hidden. Kuma itself is untouched.
+  hiddenMonitors: number[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   layout: 'admin',
   theme: 'dark',
-  refreshSeconds: 10,
   clock: '12h',
   keepAwake: false,
+  hiddenMonitors: [],
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -25,12 +27,11 @@ const STORAGE_KEY = 'homelab.settings.v1'
 const ALLOWED = {
   layout: ['admin', 'board'],
   theme: ['dark', 'light', 'system'],
-  refreshSeconds: [5, 10, 30, 60],
   clock: ['12h', '24h'],
   keepAwake: [true, false],
 } as const
 
-function pick<K extends keyof Settings>(key: K, value: unknown): Settings[K] {
+function pick<K extends keyof typeof ALLOWED>(key: K, value: unknown): Settings[K] {
   return (ALLOWED[key] as readonly unknown[]).includes(value)
     ? (value as Settings[K])
     : DEFAULT_SETTINGS[key]
@@ -48,9 +49,12 @@ function load(): Settings {
   return {
     layout: pick('layout', saved.layout),
     theme: pick('theme', saved.theme),
-    refreshSeconds: pick('refreshSeconds', saved.refreshSeconds),
     clock: pick('clock', saved.clock),
     keepAwake: pick('keepAwake', saved.keepAwake),
+    // A list, so it can't be checked against ALLOWED: keep only whole numbers.
+    hiddenMonitors: Array.isArray(saved.hiddenMonitors)
+      ? saved.hiddenMonitors.filter((id): id is number => Number.isInteger(id))
+      : [],
   }
 }
 

@@ -1,6 +1,14 @@
-// The admin layout's navigation. Pi-hole, Uptime and Home are placeholders for
-// Phase 4: shown so the shape of the app is clear, but not clickable yet.
-function Sidebar({ active }: { active: 'cluster' | 'settings' }) {
+export type Page = 'cluster' | 'pihole' | 'uptime' | 'home' | 'settings'
+
+const PAGES: { page: Page; href: string; label: string }[] = [
+  { page: 'cluster', href: '#/', label: 'Cluster' },
+  { page: 'pihole', href: '#/pihole', label: 'Pi-hole' },
+  { page: 'uptime', href: '#/uptime', label: 'Uptime' },
+  { page: 'home', href: '#/home', label: 'Home' },
+]
+
+// The admin layout's navigation.
+function Sidebar({ active }: { active: Page }) {
   return (
     <nav className="sidebar" aria-label="Main">
       <a className="brand" href="#/">
@@ -8,14 +16,10 @@ function Sidebar({ active }: { active: 'cluster' | 'settings' }) {
         Homelab
       </a>
       <div className="nav-group">
-        <a href="#/" className="nav-item" aria-current={active === 'cluster' ? 'page' : undefined}>
-          Cluster
-        </a>
-        {['Pi-hole', 'Uptime', 'Home'].map((name) => (
-          <span key={name} className="nav-item nav-soon" aria-disabled="true">
-            {name}
-            <small>Phase 4</small>
-          </span>
+        {PAGES.map(({ page, href, label }) => (
+          <a key={page} href={href} className="nav-item" aria-current={active === page ? 'page' : undefined}>
+            {label}
+          </a>
         ))}
       </div>
       <a

@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Lets `dotnet user-secrets` keep the Pi-hole password and HA token outside the repo on your laptop. -->
+    <UserSecretsId>homelab-control-center-api</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

@@ -17,7 +17,7 @@ public sealed class StaticFilesTests : IDisposable
         Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
         File.WriteAllText(Path.Combine(webRoot, "assets", "index-abc123.js"), "console.log('hi')");
 
-        factory = new WebApplicationFactory<Program>()
+        factory = new ApiFactory()
             .WithWebHostBuilder(builder => builder.UseWebRoot(webRoot));
     }
 

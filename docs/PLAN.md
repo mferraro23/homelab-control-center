@@ -10,10 +10,12 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 | 2. Cluster nodes | ✅ Done | Polling, node diagnostics, two layouts, settings page. [`docs/phase-2-walkthrough.md`](phase-2-walkthrough.md) |
 | 3. Containerize + deploy | ✅ Done | Live at `https://dash.lan`. [`docs/phase-3-guide.md`](phase-3-guide.md) |
 | 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
-| 4. More sources + live updates | ⏭️ **Next** | Includes add-ons: node alerts, HTTPS for Home Assistant (own certificate), Sunshine/Moonlight |
+| 4. More sources + live updates | 🚧 **In progress** | Pi-hole, Uptime Kuma, Home Assistant (read-only), poller, SignalR and `/api/cluster/health` are built: [`docs/phase-4-guide.md`](phase-4-guide.md). Left: your rollout steps, the dashboard auth decision, the light toggle, then add-ons (HTTPS for Home Assistant, Sunshine/Moonlight) |
 | 5. CI | Not started | |
 | 6. GitOps | Not started | |
 | 7. Portfolio polish | Not started | |
+
+**Your open items live in [`docs/CHECKLIST.md`](CHECKLIST.md)**: everything that needs your machines, passwords or decisions. Tick them off there.
 
 **Working style so far:** Claude Code implements each phase and tests what it can in its cloud container (unit tests, Docker builds, a fake Kubernetes API, Playwright screenshots). It writes a guide in `docs/` explaining every change and concept, with "check yourself" questions. You run the steps that need your machines, and problems go into [`LEARNINGS.md`](../LEARNINGS.md). Each piece of work goes through a PR to `master`.
 
@@ -31,9 +33,10 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 **Outside the cluster**
 - `192.168.50.111`: the Pi-hole box (hostname `pihole`, `pi.hole`). Also a Tailscale subnet router.
 - `192.168.50.112`: **Home Assistant OS on the Pi 5** (`homeassistant`; the web UI loaded on **port 80**, and `:8123` was refused on Nov 29; confirm `server_port`). Music Assistant runs inside it. Its IP is reserved in the ASUS router (MAC and IP binding). There's no SSH on port 22 unless the "Terminal & SSH" add-on is installed. If the UI won't load, HAOS's status page is at `http://192.168.50.112:4357`.
-- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112`. (This record pointed at `.111` by mistake until Nov 29; see the open items.)
+- Pi-hole local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `192.168.50.103`; `pi.hole` → `192.168.50.111`; `ha.lan` → `192.168.50.112` (fixed; it pointed at `.111` by mistake until Nov 29).
 - **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
-- Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**.
+- Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**. Inside the cluster: `http://uptime-kuma.monitoring.svc` and `http://homepage.homepage.svc` (both port 80). Kuma's public status page slug is `home`.
+- Pi-hole redirects `http://` to `https://pi.hole`, with a certificate from its own CA (`/etc/pihole/tls_ca.crt`).
 - Gaming PC: runs Sunshine natively; not part of the cluster (see the Phase 4 Sunshine add-on).
 
 **The dashboard on the cluster**
@@ -53,7 +56,9 @@ Oct 19, 2026 · @michael · **Last updated Nov 29, 2026**
 **Shipping a change until Phase 5 automates it:** build and push a new tag (`docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/mferraro23/homelab-control-center:<tag> --push .`), set `newTag` in `deploy/kustomization.yaml`, then `kubectl apply -k deploy/`.
 
 ### Open items carried forward
-- **Fix `ha.lan` in Pi-hole:** it must point at `192.168.50.112`, not `.111`. Also turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
+
+Tracked as checkboxes in [`docs/CHECKLIST.md`](CHECKLIST.md); this list is kept for context.
+- ~~Fix `ha.lan` in Pi-hole~~ (done, confirmed Nov 30). Turn on the router's MAC and IP binding for rp1 to rp4 and the Pi-hole box, so no IP can move after a power loss.
 - **Kuma and Homepage HTTPS:** hand [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md) to the other repo.
 - **Kuma monitors** that check `http://dash.lan` now follow the redirect to HTTPS and fail, because containers don't trust the home CA. Point them at `http://homelab-control-center.dashboard.svc/api/health`.
 - **Wall tablet:** not bought yet. Recommended: a budget Android tablet with a battery charge limit (e.g. a Galaxy Tab A9), Chrome, the root CA installed, and app pinning; or a used iPad with Guided Access.
@@ -171,20 +176,20 @@ One public GitHub repo (a monorepo) holds everything, so a reviewer sees the who
 homelab-control-center/
 ├── web/                         React + TypeScript app (Vite)
 │   └── src/
-│       ├── App.tsx              polling, routing (#/settings), layout choice
+│       ├── App.tsx              live data, routing (#/pihole, #/settings...), layout choice
 │       ├── App.css              design tokens (dark/light/system) and all styles
 │       ├── api.ts               getJson(): fetch + ProblemDetails errors
-│       ├── usePolledJson.ts     polling hook (replaced by SignalR in Phase 4)
+│       ├── live.ts              useLiveSnapshot(): the SignalR connection to /api/live
 │       ├── settings.ts          per-device settings in localStorage, ?layout= override
 │       ├── useWakeLock.ts       keep screen awake (HTTPS only)
-│       ├── cluster.ts, format.ts  shared calculations and formatting
-│       ├── components/          IssueIcon (the "!"), Meter, Clock, Sidebar
-│       ├── views/               ClusterPage (admin table), StatusBoard, SettingsPage
-│       └── types/               NodeSummary (mirrors the C# record)
+│       ├── cluster.ts, services.ts, format.ts  shared calculations and formatting
+│       ├── components/          IssueIcon (the "!"), Meter, Clock, Sidebar, SourceStatus
+│       ├── views/               ClusterPage, PiHolePage, UptimePage, HomePage, StatusBoard, SettingsPage
+│       └── types/               NodeSummary, Snapshot (mirror the C# records)
 ├── api/                         ASP.NET Core API
-│   ├── Connectors/              one class per data source (ClusterConnector so far)
+│   ├── Connectors/              one class per data source: Cluster, PiHole, UptimeKuma, HomeAssistant
+│   ├── Sources/                 IDataSource, the poller, the snapshot, the SignalR hub, cluster health
 │   └── Program.cs               endpoints + serving the built UI from wwwroot/
-│   (Hubs/ arrives in Phase 4 with SignalR)
 ├── api.Tests/                   xUnit v3 tests (unit + WebApplicationFactory integration)
 ├── deploy/                      the app's Kubernetes manifests (Argo CD will watch this)
 │   ├── kustomization.yaml       resource order + image tag (kubectl apply -k deploy/)
@@ -193,7 +198,7 @@ homelab-control-center/
 │   └── redirect-https.yaml      Traefik HTTP→HTTPS middleware
 ├── cluster/                     cluster-wide infrastructure, not part of the app
 │   └── cert-manager/lan-ca.yaml home root CA + lan-ca issuer
-├── docs/                        this plan, per-phase guides, handoffs, feature requests
+├── docs/                        this plan, CHECKLIST.md (your open items), per-phase guides, handoffs, feature requests
 ├── .github/workflows/           (Phase 5) CI: test, build, push, bump image tag
 ├── Dockerfile                   multi-stage, multi-arch (no QEMU needed)
 ├── .dockerignore
@@ -257,6 +262,8 @@ Add connectors for Pi-hole and Uptime Kuma, then Home Assistant. Move polling in
 
 - **You'll learn:** the BFF pattern, different auth styles, WebSockets, and sending commands (not just reading data).
 - **Done when:** switching a light in the Home Assistant app updates your dashboard without a refresh, and your dashboard's toggle works too.
+
+**Progress (Nov 30):** connectors for Pi-hole, Uptime Kuma and Home Assistant (read-only), the `BackgroundService` poller, SignalR push at `/api/live`, the Pi-hole/Uptime/Home pages, and the alerts add-on's `/api/cluster/health` are built. See [`docs/phase-4-guide.md`](phase-4-guide.md), including "What's left in Phase 4".
 
 **Notes for building it, from what exists now:**
 - **Where things are:** Pi-hole (`192.168.50.111`) and Home Assistant (`192.168.50.112`, HAOS on the Pi 5) are **outside** the cluster; call them by LAN IP. Uptime Kuma is **in** the cluster; call it by its Service address (`http://<service>.<namespace>.svc`), not `https://kuma.lan`. If a call must be HTTPS to a `.lan` name, mount the root certificate into the pod (the containers-don't-trust-the-CA lesson above).

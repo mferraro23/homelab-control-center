@@ -1109,16 +1109,6 @@ a.nav-item:hover {
   font-size: 13px;
 }
 
-/* A device's second switch (a Kasa plug's status LED): indented and smaller. */
-.device-extra {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 6px 0 0 18px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .switch-small {
   width: 30px;
   height: 16px;

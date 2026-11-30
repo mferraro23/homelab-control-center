@@ -1,9 +1,11 @@
 import { useId, useState } from 'react'
 import { type Auth } from '../auth'
+import { EntityToggle } from '../components/EntityControls'
+import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
 import { type Settings } from '../settings'
-import { type UptimeSummary } from '../types/Snapshot'
+import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
 type Props = {
@@ -13,10 +15,11 @@ type Props = {
   update: (changes: Partial<Settings>) => void
   reset: () => void
   uptime: Polled<UptimeSummary> // every monitor, including hidden ones
+  home: Polled<HomeSummary>
   auth: Auth
 }
 
-function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, uptime, auth }: Props) {
+function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, uptime, auth, home }: Props) {
   const boardUrl = `${window.location.origin}${window.location.pathname}?layout=board`
 
   return (
@@ -122,6 +125,8 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
 
       <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
 
+      <DeviceExtras home={home} auth={auth} />
+
       <button type="button" className="button-quiet" onClick={reset}>
         Reset to defaults
       </button>
@@ -195,6 +200,43 @@ function ControlsSettings({ auth }: { auth: Auth }) {
             </p>
           )}
         </form>
+      )}
+    </section>
+  )
+}
+
+// A device's secondary switches, like the status LED on a Kasa plug. Rarely used, so
+// they live here instead of cluttering the Home page. They change the real device
+// (through Home Assistant), so they need the same sign-in as the Home page switches.
+function DeviceExtras({ home, auth }: { home: Polled<HomeSummary>; auth: Auth }) {
+  const devices = roomsFrom(home.data?.entities ?? [])
+    .flatMap((room) => room.devices)
+    .filter((device) => device.extras.length > 0)
+  if (devices.length === 0) return null
+  const canControl = auth.controlsEnabled && auth.signedIn
+
+  return (
+    <section className="settings-section">
+      <h2 className="eyebrow">Device extras</h2>
+      <p className="hint">
+        Extra switches some devices have, like the status light on a smart plug. They change the real device in Home
+        Assistant{canControl ? '.' : ', so sign in above to use them.'}
+      </p>
+      {devices.flatMap((device) =>
+        device.extras.map(({ entity, label }) => (
+          <Row
+            key={entity.entityId}
+            title={`${device.name}: ${label}`}
+            description={device.area ?? 'No room'}
+            control={() =>
+              canControl && entity.state !== 'unavailable' ? (
+                <EntityToggle entity={entity} label={`${device.name} ${label}`} onSignedOut={auth.refresh} />
+              ) : (
+                <span className="text-faint">{stateLabel(entity.state)}</span>
+              )
+            }
+          />
+        )),
       )}
     </section>
   )

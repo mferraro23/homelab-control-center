@@ -53,6 +53,7 @@ function App() {
           reset={reset}
           uptime={allUptime}
           auth={auth}
+          home={home}
         />
       </AdminShell>
     )

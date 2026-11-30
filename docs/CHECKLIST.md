@@ -19,8 +19,8 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Home Assistant devices
 
-- [ ] **Govee H5083 smart plugs**: not reachable by HA's Govee integrations (*Govee lights local* is lights only, *Govee Bluetooth* is sensors only), and the box lists Wi-Fi and Bluetooth, not Matter. Options: Govee's cloud API through a HACS community integration (API key from the Govee Home app: profile → Settings → Apply for API Key), or swap them for TP-Link Kasa plugs like the HS103s. The Matter Server add-on isn't needed for these.
-- [ ] **Release `0.3.1`** after merging the rooms and Music PR (same release steps as above).
+- [ ] **Govee H5083 smart plugs (Christmas Tree, Floor Lamp, Router)**: the LaggAt "Govee" community integration (2025.1.1) is installed and has your API key, but it **crashes adding the plugs** on your HA version ("Error adding entity … platform govee" in the system log, Nov 30), so they have no state and can't show on the dashboard. Next: remove it, and try **goveelife** (`https://github.com/disforw/goveelife`, Govee's newer API) via Marketplace → Add from a GitHub link, same API key. Fallbacks: **govee2mqtt** (needs the Mosquitto MQTT add-on), or Kasa plugs.
+- [ ] **Release `0.3.2`** after merging the LED-switches PR (same release steps as above).
 - [ ] **Optional: tidy duplicates in HA**: hide the Google Cast copies of your speakers (Settings → Entities → ⚙ → Visible: off) if you don't use them; the dashboard's Music page already shows only Music Assistant's.
 - [ ] **Optional: give each speaker a room in HA**, so the Music page can show where each one is.
 
@@ -46,6 +46,7 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Done
 
+- [x] Rooms layout and Music page released as `0.3.1` (Nov 30).
 - [x] PR #6 merged; `0.2.2` live on `dash.lan`, including the health link redirect for browsers (Nov 30).
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.
 - [x] DNS, Modem and Router added to Kuma's "Home" status page (Nov 30).

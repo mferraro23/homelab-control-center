@@ -386,8 +386,7 @@
 
 .feed,
 .top,
-.lists,
-.gravity {
+.lists {
   padding: 14px 18px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -517,13 +516,16 @@
   color: var(--muted);
 }
 
-/* ---------- Your lists + blocklist update ---------- */
-
-.pihole-manage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+/* The blocklist number's "Update blocklists" button, under its note. */
+.pihole-number .pihole-blocklist-action {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
 }
+
+/* ---------- Your lists ---------- */
 
 .list-add {
   display: flex;
@@ -595,28 +597,6 @@
   font-size: 13px;
 }
 
-.gravity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.gravity-count {
-  font-weight: 500;
-}
-
-.gravity-sub {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.gravity-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 
 /* ---------- Board versions: bigger targets, section colours ---------- */
 
@@ -644,11 +624,6 @@
 
 .pihole-board .pihole-number-value {
   font-size: 30px;
-}
-
-.pihole-board .pihole-manage {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  align-items: start;
 }
 
 /* ---------- Uptime tiles ---------- */
@@ -777,8 +752,7 @@
 }
 
 @media (max-width: 900px) {
-  .pihole-columns,
-  .pihole-board .pihole-manage {
+  .pihole-columns {
     grid-template-columns: minmax(0, 1fr);
   }
 

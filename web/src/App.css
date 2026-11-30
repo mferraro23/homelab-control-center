@@ -632,24 +632,39 @@ a.nav-item:hover {
 
 .board {
   display: grid;
-  grid-template-columns: minmax(300px, 30%) 1fr;
-  min-height: 100vh;
+  grid-template-columns: minmax(240px, 22%) 1fr;
+  /* Exactly one screen: the page never scrolls, only the right side does.
+     dvh = the visible height, which on tablets excludes the browser's own bars. */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
+/* The summary column is fixed: it never scrolls, so it's always all on screen.
+   If there were ever more alerts than fit, the list is cut off at the bottom
+   (the Settings link stays) rather than making the column scroll. */
 .board-side {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 32px 28px;
+  gap: 20px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 24px 20px;
   background: var(--bg-sunken);
   border-right: 1px solid var(--line);
+}
+
+.board-side .attention {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .clock-time {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font: 300 clamp(48px, 6vw, 72px) / 1 var(--mono);
+  font: 300 clamp(40px, 4.6vw, 60px) / 1 var(--mono);
   letter-spacing: -0.03em;
 }
 
@@ -674,7 +689,7 @@ a.nav-item:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 9px 0;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
@@ -725,7 +740,10 @@ a.nav-item:hover {
 
 .board-main {
   min-width: 0;
-  padding: 32px 36px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* a fling at the end doesn't bounce the whole page */
+  padding: 0 36px 32px;
 }
 
 .board-head {
@@ -946,8 +964,16 @@ a.nav-item:hover {
     grid-template-columns: 1fr;
   }
 
+  /* A phone can't fit both columns on one screen, so here the board stacks and
+     the page scrolls as normal. */
+  .board {
+    height: auto;
+    overflow: visible;
+  }
+
   .board-side {
     gap: 20px;
+    overflow: visible;
     padding: 20px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
@@ -958,8 +984,10 @@ a.nav-item:hover {
   }
 
   .board-main {
-    padding: 20px 16px;
+    overflow: visible;
+    padding: 0 16px 20px;
   }
+
 
   .board-row-head {
     display: none;
@@ -1501,6 +1529,24 @@ a.nav-item:hover {
   align-items: center;
   gap: 8px;
   margin: 0 0 20px;
+}
+
+/* On the board the tabs stay pinned to the top while the tab's content scrolls
+   under them. The solid background hides what passes underneath. */
+.board-main > .board-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -36px 14px;
+  padding: 24px 36px 14px;
+  background: var(--bg);
+}
+
+@media (max-width: 760px) {
+  .board-main > .board-tabs {
+    margin: 0 -16px 14px;
+    padding: 12px 16px;
+  }
 }
 
 /* Big enough to hit from arm's length on a wall. */

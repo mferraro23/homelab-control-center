@@ -4,7 +4,7 @@ import { EntityToggle } from '../components/EntityControls'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
-import { DEFAULT_NAV_ORDER, NAV_LABELS, type NavPage, type Settings } from '../settings'
+import { DEFAULT_ACCENT, DEFAULT_NAV_ORDER, NAV_LABELS, type NavPage, type Settings, hexColorFrom } from '../settings'
 import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
@@ -76,6 +76,14 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
               ]}
               onChange={(theme) => update({ theme })}
             />
+          )}
+        />
+
+        <Row
+          title="Accent colour"
+          description="Highlights across the dashboard: Pi-hole's blocked bars, the ring, buttons and the tab icon's dot."
+          control={(labelId) => (
+            <AccentPicker labelId={labelId} value={settings.accentColor} onChange={(accentColor) => update({ accentColor })} />
           )}
         />
 
@@ -410,6 +418,56 @@ function Row({
         {children}
       </div>
       <div className="setting-control">{control(labelId)}</div>
+    </div>
+  )
+}
+
+// Preset accents, chosen to read well on both the dark and light themes. null is the
+// built-in violet (which has its own slightly darker shade in the light theme).
+const ACCENTS: { value: string | null; label: string; swatch: string }[] = [
+  { value: null, label: 'Violet (default)', swatch: DEFAULT_ACCENT },
+  { value: '#60a5fa', label: 'Blue', swatch: '#60a5fa' },
+  { value: '#2dd4bf', label: 'Teal', swatch: '#2dd4bf' },
+  { value: '#4ade80', label: 'Green', swatch: '#4ade80' },
+  { value: '#fbbf24', label: 'Amber', swatch: '#fbbf24' },
+  { value: '#fb923c', label: 'Orange', swatch: '#fb923c' },
+  { value: '#f472b6', label: 'Pink', swatch: '#f472b6' },
+]
+
+// Swatches for the presets, plus the browser's own colour picker for anything else.
+// Built from radio inputs like Segmented, so arrow keys and screen readers work.
+function AccentPicker({
+  labelId,
+  value,
+  onChange,
+}: {
+  labelId: string
+  value: string | null
+  onChange: (value: string | null) => void
+}) {
+  const name = useId()
+  const custom = value !== null && !ACCENTS.some((a) => a.value === value)
+  return (
+    <div className="accent-picker" role="radiogroup" aria-labelledby={labelId}>
+      {ACCENTS.map((accent) => (
+        <label
+          key={accent.label}
+          className={`accent-swatch ${accent.value === value ? 'selected' : ''}`}
+          style={{ '--swatch': accent.swatch } as React.CSSProperties}
+          title={accent.label}
+        >
+          <input type="radio" name={name} checked={accent.value === value} onChange={() => onChange(accent.value)} />
+          <span className="sr-only">{accent.label}</span>
+        </label>
+      ))}
+      <label className={`accent-swatch accent-custom ${custom ? 'selected' : ''}`} title="Any colour">
+        <input
+          type="color"
+          value={value ?? DEFAULT_ACCENT}
+          onChange={(event) => onChange(hexColorFrom(event.target.value))}
+          aria-label="Pick any colour"
+        />
+      </label>
     </div>
   )
 }

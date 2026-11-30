@@ -19,8 +19,9 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Home Assistant devices
 
-- [ ] **Govee H5083 smart plugs (Christmas Tree, Floor Lamp, Router)**: the LaggAt "Govee" community integration (2025.1.1) is installed and has your API key, but it **crashes adding the plugs** on your HA version ("Error adding entity … platform govee" in the system log, Nov 30), so they have no state and can't show on the dashboard. Next: remove it, and try **goveelife** (`https://github.com/disforw/goveelife`, Govee's newer API) via Marketplace → Add from a GitHub link, same API key. Fallbacks: **govee2mqtt** (needs the Mosquitto MQTT add-on), or Kasa plugs.
-- [ ] **Release `0.3.2`** after merging the LED-switches PR (same release steps as above).
+- [ ] **Remove the broken LaggAt "Govee" integration** if it's still installed (goveelife replaced it).
+- [x] Govee H5083 plugs working through **goveelife** (Nov 30).
+- [ ] **Release `0.3.2`** after merging the light-controls PR: LED switches in Settings, color/brightness/white/effects for lights (same release steps as above).
 - [ ] **Optional: tidy duplicates in HA**: hide the Google Cast copies of your speakers (Settings → Entities → ⚙ → Visible: off) if you don't use them; the dashboard's Music page already shows only Music Assistant's.
 - [ ] **Optional: give each speaker a room in HA**, so the Music page can show where each one is.
 

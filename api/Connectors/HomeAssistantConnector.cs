@@ -43,7 +43,27 @@ public record HomeEntity(
     string? DeviceId = null, // entities of one device (a plug and its LED) share this
     string? DeviceName = null,
     string? Integration = null, // "tplink", "govee_light_local", "music_assistant", "cast"...
-    string? Model = null); // "HS103", "Google Nest Hub"
+    string? Model = null, // "HS103", "Google Nest Hub"
+    LightState? Light = null); // lights only: what it can do and how it's set now
+
+// What a light can do, and its current setting. HA reports capabilities as "color
+// modes": "rgb"/"hs"/"xy" (any color), "color_temp" (shades of white),
+// "brightness" (dimmable only), "onoff" (neither).
+public record LightState(
+    bool CanDim,
+    bool CanColor,
+    bool CanWhite,
+    int? Brightness, // percent, 1 to 100; null when off
+    int[]? Rgb, // current color, [r, g, b]
+    int? ColorTempKelvin, // current white, when in white mode
+    int MinKelvin,
+    int MaxKelvin,
+    string? Effect, // current effect/scene; null or "none" when none
+    IReadOnlyList<string> Effects);
+
+// One change to a light, from the dashboard. Any combination; whatever is set is sent.
+// Color, white and effect are alternatives: at most one of them per request.
+public record LightCommand(int? BrightnessPct, int[]? Rgb, int? ColorTempKelvin, string? Effect);
 
 public record HomeSummary(IReadOnlyList<HomeEntity> Entities);
 
@@ -100,11 +120,45 @@ public class HomeAssistantConnector(
     public Task<bool> PlayPauseAsync(string entityId, CancellationToken ct) =>
         CanPlayPause(entityId) ? CallServiceAsync("media_player", "media_play_pause", entityId, ct) : Task.FromResult(false);
 
-    private async Task<bool> CallServiceAsync(string domain, string service, string entityId, CancellationToken ct)
+    // Sets brightness, color, white or effect (light.turn_on, which also turns it on).
+    // Check the command with ValidateLight first.
+    public Task<bool> SetLightAsync(string entityId, LightCommand command, CancellationToken ct)
+    {
+        if (!IsValidId(entityId, ["light"])) return Task.FromResult(false);
+        var data = new Dictionary<string, object>();
+        if (command.BrightnessPct is { } pct) data["brightness_pct"] = pct;
+        if (command.Rgb is { } rgb) data["rgb_color"] = rgb; // HA converts for lights that work in hs or xy
+        if (command.ColorTempKelvin is { } kelvin) data["color_temp_kelvin"] = kelvin;
+        if (command.Effect is { } effect) data["effect"] = effect;
+        return CallServiceAsync("light", "turn_on", entityId, ct, data);
+    }
+
+    // Why a light command can't be sent, or null if it's fine. Checked against what the
+    // light says it supports (from the latest snapshot), so nothing odd reaches HA.
+    public static string? ValidateLight(LightCommand command, LightState? light)
+    {
+        if (light is null) return "That isn't a light Home Assistant knows about.";
+        var modes = new object?[] { command.Rgb, command.ColorTempKelvin, command.Effect }.Count(x => x is not null);
+        if (modes == 0 && command.BrightnessPct is null) return "Nothing to change.";
+        if (modes > 1) return "Send a color, a white or an effect, not more than one.";
+        if (command.BrightnessPct is { } pct && (pct is < 1 or > 100 || !light.CanDim))
+            return light.CanDim ? "Brightness must be 1 to 100%." : "This light can't be dimmed.";
+        if (command.Rgb is { } rgb && (rgb.Length != 3 || rgb.Any(c => c is < 0 or > 255) || !light.CanColor))
+            return light.CanColor ? "A color is three numbers from 0 to 255." : "This light can't change color.";
+        if (command.ColorTempKelvin is { } k && (!light.CanWhite || k < light.MinKelvin || k > light.MaxKelvin))
+            return light.CanWhite ? $"White must be {light.MinKelvin} to {light.MaxKelvin} K." : "This light has no white setting.";
+        if (command.Effect is { } effect && !light.Effects.Contains(effect))
+            return "This light doesn't have that effect.";
+        return null;
+    }
+
+    private async Task<bool> CallServiceAsync(
+        string domain, string service, string entityId, CancellationToken ct, Dictionary<string, object>? data = null)
     {
         var http = httpFactory.CreateClient(HttpClientName);
         using var request = Authorized(HttpMethod.Post, $"api/services/{domain}/{service}");
-        request.Content = JsonContent.Create(new Dictionary<string, string> { ["entity_id"] = entityId });
+        var body = new Dictionary<string, object>(data ?? []) { ["entity_id"] = entityId };
+        request.Content = JsonContent.Create(body);
 
         using var response = await http.SendAsync(request, ct);
         ThrowIfUnauthorized(response);
@@ -249,7 +303,30 @@ public class HomeAssistantConnector(
             DeviceId: meta?.DeviceId,
             DeviceName: meta?.DeviceName,
             Integration: meta?.Integration,
-            Model: meta?.Model);
+            Model: meta?.Model,
+            Light: domain == "light" ? ToLight(state["state"]?.GetValue<string>(), attributes) : null);
+    }
+
+    private static readonly string[] ColorModes = ["hs", "rgb", "rgbw", "rgbww", "xy"];
+
+    public static LightState ToLight(string? state, JsonObject? a)
+    {
+        var modes = (a?["supported_color_modes"] as JsonArray)?.Select(Text).OfType<string>().ToList() ?? [];
+        var on = state == "on";
+        var rgb = (a?["rgb_color"] as JsonArray)?.Select(n => n is JsonValue v ? (int)Math.Round(v.GetValue<double>()) : 0).ToArray();
+        return new LightState(
+            CanDim: modes.Any(m => m != "onoff"),
+            CanColor: modes.Any(ColorModes.Contains),
+            CanWhite: modes.Contains("color_temp"),
+            Brightness: on && a?["brightness"] is JsonValue b ? Math.Max(1, (int)Math.Round(b.GetValue<double>() / 255 * 100)) : null,
+            Rgb: on && rgb is { Length: 3 } ? rgb : null,
+            ColorTempKelvin: on && Text(a?["color_mode"]) == "color_temp" && a?["color_temp_kelvin"] is JsonValue k
+                ? (int)Math.Round(k.GetValue<double>()) : null,
+            MinKelvin: a?["min_color_temp_kelvin"] is JsonValue min ? (int)min.GetValue<double>() : 2000,
+            MaxKelvin: a?["max_color_temp_kelvin"] is JsonValue max ? (int)max.GetValue<double>() : 6500,
+            Effect: on ? Text(a?["effect"]) : null,
+            Effects: (a?["effect_list"] as JsonArray)?.Select(Text).OfType<string>()
+                .Where(e => !e.Equals("none", StringComparison.OrdinalIgnoreCase)).ToList() ?? []);
     }
 
     private static string? Detail(string domain, JsonObject? attributes)

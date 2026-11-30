@@ -91,6 +91,7 @@ export function musicPlayers(entities: HomeEntity[]): HomeEntity[] {
 const INTEGRATION_NAMES: Record<string, string> = {
   tplink: 'TP-Link Kasa',
   govee_light_local: 'Govee',
+  goveelife: 'Govee (cloud)',
   nanoleaf: 'Nanoleaf',
   music_assistant: 'Music Assistant',
   cast: 'Google Cast',
@@ -107,4 +108,9 @@ export function integrationName(device: Device): string {
 
 export function stateLabel(state: string): string {
   return state.charAt(0).toUpperCase() + state.slice(1)
+}
+
+// [255, 120, 0] → "rgb(255 120 0)", for a light's color in CSS.
+export function rgbCss(rgb: [number, number, number]): string {
+  return `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`
 }

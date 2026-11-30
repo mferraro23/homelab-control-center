@@ -29,7 +29,28 @@ public static class HomeCommands
                 "Only media players can be played or paused",
                 home.PlayPauseAsync, ct))
         .RequireControls();
+
+        // POST /api/home/entities/light.h6046/light  { "rgb": [255, 120, 0] }
+        // Brightness, color, white or effect, checked against what the light supports.
+        app.MapPost("/api/home/entities/{entityId}/light", (
+                string entityId, LightCommand command, HomeAssistantConnector home, SnapshotStore store,
+                DashboardPoller poller, ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+        {
+            var light = (store.Get(home.Key)?.Data as HomeSummary)?.Entities
+                .FirstOrDefault(e => e.EntityId == entityId)?.Light;
+            if (ControlsLightCheck(entityId, command, light) is { } problem) return Task.FromResult(problem);
+            return RunAsync(entityId, "Set light", home, poller, logger,
+                id => id.StartsWith("light.", StringComparison.Ordinal),
+                "Only lights have color and brightness",
+                (id, token) => home.SetLightAsync(id, command, token), ct);
+        })
+        .RequireControls();
     }
+
+    private static IResult? ControlsLightCheck(string entityId, LightCommand command, LightState? light) =>
+        entityId.StartsWith("light.", StringComparison.Ordinal) && HomeAssistantConnector.ValidateLight(command, light) is { } why
+            ? Results.Problem(title: "Can't set that", detail: why, statusCode: StatusCodes.Status400BadRequest)
+            : null;
 
     // The shared steps of every Home Assistant command: check the ID, call HA, log it,
     // then refresh HA right away so every open screen updates within a second.

@@ -47,6 +47,29 @@ export type HomeEntity = {
   deviceName: string | null
   integration: string | null // "tplink", "govee_light_local", "music_assistant"...
   model: string | null
+  light: LightState | null // lights only
+}
+
+// What a light can do, and how it's set now. Mirrors LightState in the API.
+export type LightState = {
+  canDim: boolean
+  canColor: boolean
+  canWhite: boolean
+  brightness: number | null // 1 to 100; null when off
+  rgb: [number, number, number] | null
+  colorTempKelvin: number | null // set when in white mode
+  minKelvin: number
+  maxKelvin: number
+  effect: string | null
+  effects: string[]
+}
+
+// One change to a light. Color, white and effect are alternatives.
+export type LightCommand = {
+  brightnessPct?: number
+  rgb?: [number, number, number]
+  colorTempKelvin?: number
+  effect?: string
 }
 
 export type HomeSummary = { entities: HomeEntity[] }

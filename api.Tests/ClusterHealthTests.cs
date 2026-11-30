@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using api.Connectors;
 using api.Sources;
@@ -95,6 +95,33 @@ public class ClusterHealthEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         var body = await response.Content.ReadFromJsonAsync<Report>(TestContext.Current.CancellationToken);
         Assert.NotNull(body);
         Assert.Equal(["rp3"], body.UnhealthyNodes);
+    }
+
+    [Fact]
+    public async Task Browser_IsSentToTheClusterPage()
+    {
+        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/cluster/health");
+        // What a phone's browser sends when you tap "Open Cluster" in the alert.
+        request.Headers.Add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/#/", response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Kuma_StillGetsTheStatusCode()
+    {
+        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/cluster/health");
+        // Uptime Kuma's HTTP monitor (axios) asks for JSON or text, never HTML.
+        request.Headers.Add("Accept", "application/json, text/plain, */*");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(HttpStatusCode.Redirect, response.StatusCode);
     }
 
     [Fact]

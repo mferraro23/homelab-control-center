@@ -80,8 +80,16 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "OK" }));
 
 // For Uptime Kuma (and anything else that only reads status codes): 200 when every
 // node is Ready, 503 otherwise. Answers from the poller's snapshot. See ClusterHealth.
-app.MapGet("/api/cluster/health", (SnapshotStore store, IOptions<PollingOptions> polling, TimeProvider time) =>
+app.MapGet("/api/cluster/health", (HttpRequest request, SnapshotStore store, IOptions<PollingOptions> polling, TimeProvider time) =>
 {
+    // A person who opens this URL (the "Open Cluster" button in a Kuma/ntfy alert)
+    // is better served by the Cluster page, which says which node and why. Browsers
+    // ask for text/html; Kuma and curl don't, so they still get the status code.
+    if (request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Redirect("/#/");
+    }
+
     // Allow three missed rounds before calling the data stale.
     var maxAge = TimeSpan.FromSeconds(polling.Value.IntervalSeconds * 3 + polling.Value.TimeoutSeconds);
     var report = ClusterHealth.Evaluate(store.Get("cluster"), time.GetUtcNow(), maxAge);

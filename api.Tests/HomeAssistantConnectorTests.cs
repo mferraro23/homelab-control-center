@@ -78,3 +78,35 @@ public class HomeAssistantConnectorTests
         new(http.Factory("http://ha.test/"),
             Options.Create(new HomeAssistantOptions { BaseUrl = "http://ha.test", Token = "token-123" }));
 }
+
+public class HomeAssistantToggleTests
+{
+    private static HomeAssistantConnector Connector(FakeHttp http) =>
+        new(http.Factory("http://ha.test/"),
+            Options.Create(new HomeAssistantOptions { BaseUrl = "http://ha.test", Token = "token-123" }));
+
+    [Theory]
+    [InlineData("light.kitchen", true)]
+    [InlineData("switch.coffee_maker_2", true)]
+    [InlineData("fan.bedroom", true)]
+    [InlineData("input_boolean.guest_mode", true)]
+    [InlineData("media_player.living_room", false)]
+    [InlineData("light.", false)]
+    [InlineData("light.kitchen.extra", false)]
+    [InlineData("light.kitchen/../x", false)]
+    public void CanToggle_OnlySafeLightSwitchFanIds(string entityId, bool expected)
+    {
+        Assert.Equal(expected, Connector(new FakeHttp(_ => FakeHttp.Json("[]"))).CanToggle(entityId));
+    }
+
+    [Fact]
+    public async Task Toggle_BadToken_SaysWhatToDo()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Status(HttpStatusCode.Unauthorized));
+
+        var error = await Assert.ThrowsAsync<SourceException>(
+            () => Connector(http).ToggleAsync("light.kitchen", TestContext.Current.CancellationToken));
+
+        Assert.Contains("long-lived access token", error.Message);
+    }
+}

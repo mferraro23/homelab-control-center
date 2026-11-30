@@ -4,20 +4,22 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest phase first.
 
-Last updated: Nov 30, 2026.
+Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
-## Now: Phase 4 rollout
+## Now
 
-Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
+- [ ] **Create the `dashboard-auth` Secret** with a dashboard password, **before** releasing the controls. *Phase 4 guide step 9.* Also `dotnet user-secrets --project api set "Auth:Password" "..."` for your local API.
+- [ ] **Merge the controls PR** (sign-in + light toggle), then release it: `git switch master; git pull`, build and push the next number (e.g. `0.3.0`), set `newTag`, `kubectl apply -k deploy/`.
+- [ ] **Give Home Assistant something to switch**: a real light/switch/fan, or a Toggle helper (HA → Settings → Devices & services → Helpers → Create helper → Toggle). HA currently has only media players.
+- [ ] **Test the toggle**: sign in under Settings on `dash.lan`, tap the switch on the Home page, check it changes in HA (and the other way round). That's Phase 4's "done when".
+- [ ] **Make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS item below), change the Cluster monitor's URL in Kuma to `https://dash.lan/api/cluster/health`. The API side is live in `0.2.2`.
+- [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Phase 4 guide step 3.*
 
-- [ ] **Review and merge the Phase 4 PR.**
-- [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Guide step 3.*
-- [ ] **Build and deploy `0.2.1`** (browsers opening `/api/cluster/health` go to the Cluster page): build + push on the laptop, set `newTag: "0.2.1"`, `kubectl apply -k deploy/`.
-- [ ] **Then make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS handoff below), change the Cluster monitor's URL to `https://dash.lan/api/cluster/health`.
+**Releasing a new version** (until Phase 5 automates it), from the repo on the laptop: `git switch master; git pull` → `docker buildx build ... :<new number> --push "$PWD"` → set `newTag` in `deploy/kustomization.yaml` to the same number → `kubectl apply -k deploy/` → commit and push. Always a new number; never reuse a tag.
 
 ## Decisions waiting on you
 
-- [ ] **How should the dashboard authenticate?** Needed before the light toggle, pausing Pi-hole, Wake-on-LAN or a "Rejoin node" button. Options: Tailscale identity headers, Traefik basic auth, or OIDC (Authelia, Pocket ID). Claude can lay out the trade-offs when you're ready.
+- [x] ~~How should the dashboard authenticate?~~ Decided Nov 30: one password, cookie sign-in in the API, for controls only; viewing stays open.
 
 ## Carried forward (from `docs/PLAN.md`)
 
@@ -37,9 +39,11 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 ## Done
 
+- [x] PR #6 merged; `0.2.2` live on `dash.lan`, including the health link redirect for browsers (Nov 30).
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.
 - [x] DNS, Modem and Router added to Kuma's "Home" status page (Nov 30).
 - [x] ntfy topic and Kuma notification set up. Push on the iPhone fixed by unsubscribing and subscribing again (Nov 30).
+- [x] Phone alerts work: rp4 back to Ready after the test.
 - [x] Kuma "Cluster" monitor on `/api/cluster/health`; alert test passed end to end (rp4 unplugged → 503 → Kuma Down → ntfy message), Nov 30.
 - [x] `https://dash.lan` shows as trusted in the desktop browser (Nov 30).
 - [x] Phase 1 to 3, and HTTPS for `dash.lan` (by Nov 29, 2026).

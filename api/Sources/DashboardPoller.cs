@@ -66,6 +66,17 @@ public class DashboardPoller(
         }
     }
 
+    // Poll one source right away and push the result, instead of waiting up to a full
+    // interval. Used after a command (a light toggle), so the switch on screen moves
+    // within a second rather than ten.
+    public async Task PollNowAsync(string key, CancellationToken ct)
+    {
+        var source = sources.FirstOrDefault(s => s.Key == key && s.IsConfigured);
+        if (source is null) return;
+        await PollSourceAsync(source, ct);
+        await hub.Clients.All.SendAsync(DashboardHub.SnapshotMessage, store.All(), ct);
+    }
+
     // One round: every configured source in parallel, then one push to the browsers.
     // Public so tests can run a round without waiting for the timer.
     public async Task PollOnceAsync(CancellationToken stoppingToken)

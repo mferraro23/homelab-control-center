@@ -17,6 +17,33 @@ export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   return (await res.json()) as T
 }
 
+// An API error with its HTTP status, so callers can react to 401 (signed out).
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+// POST a command (sign in, toggle a light). Sends the X-Homelab-Request header:
+// the API refuses commands without it, because a page on another site can't add
+// it (that's the CSRF protection, see api/Auth/ControlsAuth.cs). The sign-in
+// cookie goes along automatically: same origin, and JavaScript never sees it.
+export async function postCommand(url: string, body?: unknown): Promise<void> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'X-Homelab-Request': '1',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    throw new ApiError(await errorMessage(res), res.status)
+  }
+}
+
 async function errorMessage(res: Response): Promise<string> {
   const fallback = `HTTP ${res.status}`
   // Only our API sends problem+json. A 5xx without it came from something in

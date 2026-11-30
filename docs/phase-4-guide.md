@@ -152,7 +152,40 @@ The pod now calls Pi-hole and Home Assistant on the LAN, and Kuma by its Service
 - Stopping `k3s-agent` on one Pi (`sudo systemctl stop k3s-agent`) sends a notification to your phone within a couple of minutes. Start it again afterwards.
 - Switching a light in the Home Assistant app shows up on the Home page within about 10 s, without a refresh.
 
-The full "done when" (the dashboard's own toggle working) needs the rest of the phase below.
+The full "done when" (the dashboard's own toggle working) is step 9.
+
+### 9. Controls: sign in, then switch a light
+
+Viewing stays open to anyone on your network. **Changing** something (a light, a switch) needs a sign-in, with one dashboard password. Without the password set, the controls are simply off.
+
+1. **Pick a dashboard password** and put it in its own Secret, from PowerShell on your PC:
+
+   ```powershell
+   $pw = Read-Host "Dashboard password"
+   ```
+
+   ```powershell
+   kubectl -n dashboard create secret generic dashboard-auth "--from-literal=password=$pw"
+   ```
+
+   ```powershell
+   Remove-Variable pw
+   ```
+
+   For your local API too (desktop PC; repeat on the laptop if you run it there):
+
+   ```powershell
+   dotnet user-secrets --project api set "Auth:Password" "<the same or another password>"
+   ```
+
+2. **Deploy** the new version (`git switch master; git pull`, build and push the next number, set `newTag`, `kubectl apply -k deploy/`). The pod reads the password when it starts.
+3. **Give Home Assistant something to switch.** Right now HA has only media players, which the dashboard shows but doesn't toggle. Either add a real light, switch or fan, or make a **Toggle helper** to test with: HA → **Settings → Devices & services → Helpers → Create helper → Toggle**, named e.g. `Guest mode`. It shows up under "Toggles" on the Home page within 10 s.
+4. On `https://dash.lan`: **Settings → Controls**, enter the password, **Sign in**. Each device signs in once (the wall tablet too, if it should have switches).
+5. **Home** page: tap the switch. It turns grey while waiting, then flips when Home Assistant confirms, usually within a second, on every open screen.
+
+**Done when:** tapping a switch on the dashboard changes it in Home Assistant, and changing it in the Home Assistant app moves the switch on the dashboard without a refresh.
+
+**Known limit:** sign-ins don't survive a pod restart or deploy. The keys that sign the cookie live in the pod's memory (its filesystem is read-only), so after a deploy each device signs in again. Viewing is unaffected. Keeping the keys in a Kubernetes Secret would fix it; it's on the list if it gets annoying.
 
 ## Troubleshooting
 
@@ -166,6 +199,10 @@ The full "done when" (the dashboard's own toggle working) needs the rest of the 
 | "Home Assistant isn't set up yet" | The token is missing. In the pod: is the `dashboard-sources` Secret there, with key `homeassistant-token`? |
 | Page says "Reconnecting…" forever | The browser can't hold a WebSocket to the API. In dev: is the API running? In the cluster: `kubectl -n dashboard logs deploy/homelab-control-center`. |
 | Alerts show in the ntfy app but never pop up (iPhone) | The app isn't registered for Apple push. Check the app's default server is exactly `https://ntfy.sh`, then unsubscribe and subscribe to the topic again. (This fixed it on Nov 30.) |
+| Settings says "Controls are turned off" | The API has no `Auth__Password`. Is the `dashboard-auth` Secret there (key `password`)? The pod needs a restart to read a new one: `kubectl -n dashboard rollout restart deploy/homelab-control-center`. |
+| A switch's "!" says "Signed out" | The pod restarted (a deploy), which ends every sign-in. Sign in again under Settings. |
+| No switches on the Home page | Not signed in on this device, or HA has no lights, switches, fans or Toggle helpers (media players are never toggled). |
+| "Too many tries" when signing in | 5 attempts a minute, for everyone together. Wait a minute. |
 | `/api/cluster/health` is 503 "Stale" | The poller hasn't reached Kubernetes for over 30 s. The body has the last error. |
 
 ## The concepts
@@ -211,6 +248,17 @@ Pi-hole signs its HTTPS certificate with its own CA. Your home CA will sign Home
 
 It answers from the snapshot, so a monitor checking every minute costs nothing extra. (`/api/health` stays as it is: it says the *API* is alive, which is what the pod's probes need. If probes used the cluster health, one broken Pi would make Kubernetes restart the dashboard.)
 
+### Sign-in for controls: a cookie, a header, and a rate limit
+
+Anything on your network can send a request to the API, and CORS doesn't stop a request from *arriving*. So endpoints that change things check two things (`api/Auth/ControlsAuth.cs`):
+
+- **A sign-in cookie.** `POST /api/auth/login` with the password sets `homelab.auth`: **HttpOnly** (JavaScript can't read it, so a script injected into the page can't steal it), **SameSite=Strict** (the browser won't attach it to requests that start on another site), **Secure** on HTTPS. ASP.NET Core signs and encrypts it, so it can't be forged.
+- **A custom header, `X-Homelab-Request`.** This is the CSRF defence. A page on another site can make your browser *send* a request to `dash.lan`, but it can't add a custom header without a CORS preflight, which this API never approves. Our own page's `postCommand()` always adds it.
+
+Also: the password check runs in **constant time** (so timing doesn't leak how close a guess was), login is **rate limited** to 5 tries a minute, each command is **logged** with what was toggled (the audit trail), and the toggle endpoint only accepts IDs like `light.kitchen`: an allowed domain plus lowercase letters, digits and underscores, so nothing can be smuggled into the Home Assistant URL. Media players and locks aren't toggleable at all.
+
+After a toggle, the API asks the poller to refresh Home Assistant **right away** (`PollNowAsync`) and pushes the snapshot, so the switch moves on every screen within a second instead of waiting for the next 10 s round. The switch shows Home Assistant's real state, never what we hoped would happen.
+
 ### "Not set up" isn't an error
 
 A source with no address or token reports `configured: false`. The poller skips it and the UI says "isn't set up yet", not "unreachable", and leaves it out of "Needs attention". On a laptop without a token, that's expected.
@@ -220,13 +268,18 @@ A source with no address or token reports `configured: false`. The poller skips 
 - **45 API tests** (`dotnet test api.Tests`): each connector against a fake server (`FakeHttp`), including Pi-hole's session reuse and re-login, wrong passwords, Kuma's 404, HA's 401; the poller (keeps old data on failure, skips unconfigured sources, one failure doesn't stop the others); the health verdicts; the endpoints; and a real SignalR client receiving the snapshot on connect.
 - **Against your real services, read-only, no credentials:** Kuma's status page and heartbeat JSON matched the parser (6 monitors shown). Pi-hole's 308 redirect to `https://pi.hole` and its self-signed CA were found this way. `TrustedCa` was checked against the real Pi-hole: without the CA, rejected; with it, the request got through (to a 401, since no password was sent).
 - **In the browser:** the Cluster page and status board updated over the WebSocket, and reconnected by themselves after the API restarted.
-- **Not tested:** Pi-hole and Home Assistant *with* credentials (Claude doesn't have them), and the pod on the cluster.
+- **Not tested at first:** Pi-hole and Home Assistant *with* credentials, and the pod on the cluster. Both were checked after rollout (Nov 30): all four sources live on `dash.lan`, and the alert test passed end to end.
+- **Controls (added later the same day):** 70 API tests, including sign-in, the cookie's flags, the header check, the rate limit, logout, and refusing media players, locks and malformed IDs. In the browser against a local copy: wrong password refused, right one signs in, the cookie is invisible to JavaScript, sign out works. The toggle itself was tested against a fake Home Assistant only: your HA had no lights or toggles yet, and Claude didn't switch anything real.
 
 ## What's left in Phase 4
 
-1. **Decide how the dashboard authenticates** before any endpoint that changes things. CORS doesn't protect an endpoint. Options, simplest first: Tailscale identity headers (Tailscale Serve), Traefik basic auth, or OIDC (e.g. Authelia or Pocket ID).
-2. **The light toggle:** `POST /api/home/lights/{entityId}/toggle` → Home Assistant's `light.toggle` service, behind that auth. Then pausing Pi-hole blocking, the same way.
-3. **Faster Home Assistant updates (optional):** HA has its own WebSocket API that pushes state changes. Subscribing to it instead of polling every 10 s would make a light change appear in under a second.
+The core of the phase is built: sources, live updates, alerts, sign-in and the toggle. Once step 9 passes on the cluster, Phase 4's "done when" is met.
+
+Optional, in any order:
+
+1. **Pause Pi-hole blocking** from the dashboard (e.g. 5 minutes), behind the same sign-in.
+2. **Faster Home Assistant updates:** HA has its own WebSocket API that pushes state changes. Subscribing to it instead of polling every 10 s would make a change in the HA app appear in under a second.
+3. **Sign-ins that survive deploys:** keep the cookie-signing keys in a Kubernetes Secret.
 4. **Add-ons:** HTTPS for Home Assistant, then Sunshine/Moonlight (see `docs/PLAN.md`).
 
 ## Check yourself
@@ -237,3 +290,5 @@ A source with no address or token reports `configured: false`. The poller skips 
 4. The ServiceAccount's RBAC didn't change in this phase, even though the API now talks to three more services. Why not?
 5. Why is `TrustedCa` safer than `ServerCertificateCustomValidationCallback = (...) => true`, even on a home network?
 6. Kuma checks `/api/cluster/health`, but the pod's liveness probe checks `/api/health`. What would go wrong if the probe used the cluster one?
+7. Another site you visit runs `fetch("https://dash.lan/api/home/entities/light.kitchen/toggle", { method: "POST", credentials: "include" })`. Name the two things that stop it from turning your light on.
+8. Why does the sign-in cookie have to be `HttpOnly`, when our own JavaScript never needs to read it?

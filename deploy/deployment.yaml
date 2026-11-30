@@ -72,6 +72,15 @@ spec:
                   name: dashboard-sources
                   key: homeassistant-token
                   optional: true
+            # The password that unlocks the controls (light switches). Its own Secret,
+            # made by hand (docs/phase-4-guide.md, "Controls"). Without it, viewing
+            # still works and the controls are simply off.
+            - name: Auth__Password
+              valueFrom:
+                secretKeyRef:
+                  name: dashboard-auth
+                  key: password
+                  optional: true
           # Is it ready for traffic? Until this passes, the Service sends it nothing.
           readinessProbe:
             httpGet:

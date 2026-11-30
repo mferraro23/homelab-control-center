@@ -15,7 +15,8 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 - [ ] **Home Assistant token**: create a long-lived access token. Consider a dedicated non-admin HA user for it. *Guide step 2.*
 - [ ] **Confirm Home Assistant's port**: `:80` or `:8123` (`http: server_port`). If it's 8123, change `HomeAssistant__BaseUrl` in `deploy/deployment.yaml` and `api/appsettings.Development.json`.
 - [ ] **Get Pi-hole's CA certificate** (`/etc/pihole/tls_ca.crt`) onto the PC. *Guide step 3.*
-- [ ] **Try it on the laptop** with user-secrets. *Guide step 3.*
+- [ ] **Try it on the laptop** with user-secrets. *Guide step 3.* (Done on the desktop PC; the laptop needs its own copy if you'll run the API there.)
+- [ ] **Add DNS, Modem and Router to Kuma's "Home" status page** (Status Pages → Home → Edit Status Page → add monitors → Save). The dashboard only sees monitors on that page; hide any you don't want in the dashboard's Settings → Uptime monitors.
 - [ ] **Create the `dashboard-sources` Secret** on the cluster, from PowerShell on your PC (or the bash version on rp1). *Guide step 4.*
 - [ ] **Create the `dashboard-trust` ConfigMap** with Pi-hole's CA. *Guide step 5.*
 - [ ] **Build and push `0.2.0`, set `newTag`, `kubectl apply -k deploy/`.** *Guide step 6.*

@@ -955,3 +955,14 @@ a.nav-item:hover {
     justify-self: end;
   }
 }
+
+/* "2 hidden · change in Settings" next to the up count on the Uptime page. */
+.hidden-note {
+  margin-left: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.hidden-note:hover {
+  color: var(--text);
+}

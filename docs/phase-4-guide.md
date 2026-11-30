@@ -25,6 +25,8 @@ Claude Code wrote the connectors, the poller, the live connection, the three pag
 
 New endpoints: `GET /api/cluster/health`, `GET /api/snapshot` (everything, handy for debugging), and the live connection at `/api/live`.
 
+**Settings → Uptime monitors** chooses which monitors this device shows. Hidden ones disappear from the Uptime page, "Services up" and "Needs attention" on that device only. Kuma keeps checking them and alerting.
+
 The **Refresh every** setting is gone. The server now decides how often to poll (`Polling__IntervalSeconds`, default 10) and pushes the results.
 
 ---
@@ -158,7 +160,7 @@ The full "done when" (the dashboard's own toggle working) needs the rest of the 
 | "Pi-hole needs a password" / "rejected the app password" | No or wrong `PiHole__Password`. Remember it's the *app* password. |
 | "Pi-hole has no free API sessions (429)" | Something is logging in without logging out. The dashboard reuses one session; check other scripts. Sessions expire after 30 min. |
 | "Uptime Kuma has no status page "home"" | Wrong `UptimeKuma__StatusPageSlug`. It's the part after `/status/` in the page's URL. |
-| A monitor is missing on the Uptime page | Only monitors added to the status page are visible to the API. Add it to the page in Kuma. |
+| A monitor is missing on the Uptime page | Only monitors on the `home` status page are visible to the API. In Kuma: **Status Pages → Home → Edit Status Page**, add the monitor, **Save**. Or it's hidden on this device: **Settings → Uptime monitors**. |
 | "Home Assistant isn't set up yet" | The token is missing. In the pod: is the `dashboard-sources` Secret there, with key `homeassistant-token`? |
 | Page says "Reconnecting…" forever | The browser can't hold a WebSocket to the API. In dev: is the API running? In the cluster: `kubectl -n dashboard logs deploy/homelab-control-center`. |
 | `/api/cluster/health` is 503 "Stale" | The poller hasn't reached Kubernetes for over 30 s. The body has the last error. |

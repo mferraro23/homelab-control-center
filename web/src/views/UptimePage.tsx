@@ -7,11 +7,15 @@ import { type UptimeMonitor, type UptimeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
 import { type Health } from './types'
 
-type Props = { health: Polled<Health>; uptime: Polled<UptimeSummary> }
+type Props = {
+  health: Polled<Health>
+  uptime: Polled<UptimeSummary> // without the monitors hidden in Settings
+  hiddenCount: number
+}
 
 // Uptime Kuma's monitors, read from its status page. Same idea as the node table:
 // healthy rows stay quiet, a down monitor gets a tinted row and the reason.
-function UptimePage({ health, uptime }: Props) {
+function UptimePage({ health, uptime, hiddenCount }: Props) {
   const monitors = uptime.data?.monitors ?? []
   const up = monitors.filter((m) => m.status === 'up').length
 
@@ -35,10 +39,19 @@ function UptimePage({ health, uptime }: Props) {
           {up} of {monitors.length} up
         </span>
       )}
+      {hiddenCount > 0 && (
+        <a className="chip count hidden-note" href="#/settings">
+          {hiddenCount} hidden · change in Settings
+        </a>
+      )}
 
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {uptime.data && monitors.length === 0 && (
-        <p className="empty">This status page has no monitors. Add some to it in Uptime Kuma.</p>
+        <p className="empty">
+          {hiddenCount > 0
+            ? 'Every monitor is hidden on this device. Show them again in Settings.'
+            : 'This status page has no monitors. Add some to it in Uptime Kuma.'}
+        </p>
       )}
 
       {monitors.length > 0 && uptime.updatedAt && (

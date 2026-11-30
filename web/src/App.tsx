@@ -9,6 +9,7 @@ import PiHolePage from './views/PiHolePage'
 import SettingsPage from './views/SettingsPage'
 import StatusBoard from './views/StatusBoard'
 import UptimePage from './views/UptimePage'
+import { type UptimeSummary } from './types/Snapshot'
 import { type Health } from './views/types'
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono/300.css'
@@ -32,7 +33,9 @@ function App() {
   }
   const nodes = fromSource(snapshot.cluster, connectionError)
   const pihole = fromSource(snapshot.pihole, connectionError)
-  const uptime = fromSource(snapshot.uptime, connectionError)
+  const allUptime = fromSource(snapshot.uptime, connectionError)
+  // Monitors hidden in Settings are left out everywhere except the Settings page.
+  const uptime = withoutHidden(allUptime, settings.hiddenMonitors)
   const home = fromSource(snapshot.home, connectionError)
   const wakeLockHeld = useWakeLock(settings.keepAwake)
 
@@ -45,6 +48,7 @@ function App() {
           wakeLockHeld={wakeLockHeld}
           update={update}
           reset={reset}
+          uptime={allUptime}
         />
       </AdminShell>
     )
@@ -60,7 +64,13 @@ function App() {
   return (
     <AdminShell active={route}>
       {route === 'pihole' && <PiHolePage health={health} pihole={pihole} />}
-      {route === 'uptime' && <UptimePage health={health} uptime={uptime} />}
+      {route === 'uptime' && (
+        <UptimePage
+          health={health}
+          uptime={uptime}
+          hiddenCount={(allUptime.data?.monitors.length ?? 0) - (uptime.data?.monitors.length ?? 0)}
+        />
+      )}
       {route === 'home' && <HomePage health={health} home={home} />}
       {route === 'cluster' && <ClusterPage health={health} nodes={nodes} />}
     </AdminShell>
@@ -74,6 +84,14 @@ function AdminShell({ active, children }: { active: Page; children: React.ReactN
       <main className="content">{children}</main>
     </div>
   )
+}
+
+function withoutHidden(uptime: Polled<UptimeSummary>, hidden: number[]): Polled<UptimeSummary> {
+  if (!uptime.data || hidden.length === 0) return uptime
+  return {
+    ...uptime,
+    data: { ...uptime.data, monitors: uptime.data.monitors.filter((m) => !hidden.includes(m.id)) },
+  }
 }
 
 const ROUTES: Record<string, Page> = {

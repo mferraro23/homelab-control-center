@@ -12,8 +12,7 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 
 - [ ] **Review and merge the Phase 4 PR.**
 - [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Guide step 3.*
-- [ ] **Kuma monitor on the cluster health endpoint**: HTTP(s), `http://homelab-control-center.dashboard.svc/api/cluster/health`, every 60 s, with your existing ntfy notification turned on. *Guide step 7.* (ntfy + Kuma notification already set up.)
-- [ ] **"Not secure" on `https://dash.lan` in your desktop browser.** This PC trusts the home CA (checked Nov 30), so it's the browser: fully quit and reopen it, and in Firefox import the root CA or turn on `security.enterprise_roots.enabled`.
+- [ ] **Kuma monitor on the cluster health endpoint**: HTTP(s), `http://homelab-control-center.dashboard.svc/api/cluster/health`, every 60 s, with your existing ntfy notification turned on. *Guide step 7.* Paste this address **into Kuma**, not a browser: `.svc` names only resolve inside the cluster (checked from Kuma's pod: 200). To check it from a browser, use `https://dash.lan/api/cluster/health`.
 - [ ] **Test the alert**: stop `k3s-agent` on one Pi, wait for the notification, start it again. *Guide step 8.*
 
 ## Decisions waiting on you
@@ -41,6 +40,7 @@ Full steps: [`docs/phase-4-guide.md`](phase-4-guide.md).
 - [x] Phase 4 deployed: `0.2.0` live on `dash.lan` with Pi-hole, Uptime (9 monitors), Home Assistant (port 80) and `/api/cluster/health` all working (Nov 30). Secret `dashboard-sources`, ConfigMap `dashboard-trust`, Pi-hole app password, HA token, user-secrets on the desktop PC.
 - [x] DNS, Modem and Router added to Kuma's "Home" status page (Nov 30).
 - [x] ntfy topic and Kuma notification set up.
+- [x] `https://dash.lan` shows as trusted in the desktop browser (Nov 30).
 - [x] Phase 1 to 3, and HTTPS for `dash.lan` (by Nov 29, 2026).
 - [x] Home Assistant's IP reserved in the router.
 - [x] `ha.lan` points at `192.168.50.112` in Pi-hole (confirmed Nov 30). Pi-hole's local DNS: `dash.lan`, `home.lan`, `kuma.lan` → `.103`; `ha.lan` → `.112`; `pi.hole` → `.111`.

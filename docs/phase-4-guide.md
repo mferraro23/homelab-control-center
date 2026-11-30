@@ -140,7 +140,7 @@ The pod now calls Pi-hole and Home Assistant on the LAN, and Kuma by its Service
 
 1. Install the **ntfy** app on your phone and subscribe to a topic with an unguessable name (anyone who knows the name can read it).
 2. In Uptime Kuma: **Settings → Notifications → Setup notification → ntfy**, with server `https://ntfy.sh` and your topic. Send a test.
-3. Add a monitor: type **HTTP(s)**, URL `http://homelab-control-center.dashboard.svc/api/cluster/health`, interval **60 s**, with that notification turned on. Use the internal address, not `https://dash.lan`: Kuma's container doesn't trust the home CA.
+3. Add a monitor: type **HTTP(s)**, URL `http://homelab-control-center.dashboard.svc/api/cluster/health`, interval **60 s**, with that notification turned on. Use the internal address, not `https://dash.lan`: Kuma's container doesn't trust the home CA. That address only works **inside the cluster** (Kubernetes' DNS), so a browser on your PC says it can't be found; from a browser, use `https://dash.lan/api/cluster/health`.
 4. While you're there, fix the old monitors that check `http://dash.lan` (they fail on the HTTPS redirect). Point them at `http://homelab-control-center.dashboard.svc/api/health`.
 
 ### 8. Done when

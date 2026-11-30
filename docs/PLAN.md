@@ -13,8 +13,8 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 | 4. More sources + live updates | ✅ Done | Live as `0.3.3`. Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR push; sign-in for controls; Home by room with switches and light colors; Music page (now playing + embedded Music Assistant); tablet board tabs; reorderable sidebar. [`docs/phase-4-guide.md`](phase-4-guide.md) |
 | 4 add-on: node alerts | ✅ Done | `/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4 |
 | 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
-| 5. CI | 🔄 **Built, in review** | `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. Done once the first `master` run is green and its image is deployed. [`docs/phase-5-guide.md`](phase-5-guide.md) |
-| 6. GitOps | ⏭️ Next after 5 | |
+| 5. CI | ✅ Done | Live as `d69625a`, the first CI-built image. `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. [`docs/phase-5-guide.md`](phase-5-guide.md) |
+| 6. GitOps | ⏭️ **Next** | Argo CD, so `kubectl apply -k deploy/` stops being a manual step |
 | 7. Portfolio polish | Not started | |
 
 **Your open items live in [`docs/CHECKLIST.md`](CHECKLIST.md)**: everything that needs your machines, passwords or decisions. Tick them off there.
@@ -44,7 +44,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 
 **The dashboard on the cluster**
 - Namespace `dashboard`; manifests in `deploy/`, applied with `kubectl apply -k deploy/`.
-- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `0.3.3`).
+- Image `ghcr.io/mferraro23/homelab-control-center`, **private** package. The tag is set in `deploy/kustomization.yaml` (`newTag`, currently `d69625a`). CI sets it: tags are 7-char commit SHAs. The package grants this repo **Write** under Manage Actions access, which CI needs to push.
 - Hand-made Secrets and config (never in Git): `ghcr-pull`; `dashboard-sources` (keys `pihole-password`, `homeassistant-token`); `dashboard-auth` (key `password`, the dashboard's controls password); ConfigMap `dashboard-trust` (key `pihole-ca.crt`, Pi-hole's CA). The pod reads them as env vars / a mounted file (`deploy/deployment.yaml`).
 - The API polls every 10 s: Kubernetes, Pi-hole (`https://pi.hole`, pinned to `.111` with `hostAliases`), Uptime Kuma (`http://uptime-kuma.monitoring.svc`, status page `home`), Home Assistant (`http://192.168.50.112`, rooms/devices via `POST /api/template`). Browsers get live updates over SignalR at `/api/live`.
 - `https://music.lan` → Music Assistant on the Pi 5 (`:8095`) through Traefik (`cluster/music-assistant/music-lan.yaml`, applied by hand). The Music page embeds it; Music Assistant has its own login.
@@ -58,7 +58,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 **Dev machines (Windows desktop PC and laptop)**
 - PowerShell; ExecutionPolicy set to `RemoteSigned` for the current user.
 - `~/.kube/config` (admin) points at `https://192.168.50.103:6443`.
-- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`: **laptop only**. Not needed for releases once Phase 5 is merged (CI builds images); the desktop has no Docker.
+- Docker Desktop, with a `multiarch` buildx builder; logged in to `ghcr.io`: **laptop only**. No longer needed for releases (CI builds images); the desktop has no Docker.
 - `dotnet user-secrets` for the local API (`PiHole:*`, `HomeAssistant:Token`, `Auth:Password`): set on the desktop PC.
 - Tests: `dotnet test --project api.Tests` (117, 1 explicit skip), `npm run build` and `npm run lint` in `web/`. CI runs the same on every PR.
 - The default branch is **`master`**.
@@ -372,7 +372,7 @@ Write `.github/workflows/build.yaml`: run tests (`dotnet test`, `npm run build`,
 
 - **You'll learn:** Actions workflows, cross-architecture builds, and registry auth with the built-in `GITHUB_TOKEN`.
 - **Done when:** a push to **`master`** (the default branch) produces a new image in GHCR with no manual steps.
-- **Status (Nov 30):** built on branch `phase-5-ci`; see [`docs/phase-5-guide.md`](phase-5-guide.md). Image tags are now 7-char SHAs; `0.3.3` was the last hand-built one.
+- **Status: done (Nov 30).** First `master` run pushed `d69625a`, now live. The first push failed with `denied` until the package granted the repo Write access; see [`docs/phase-5-guide.md`](phase-5-guide.md). Image tags are now 7-char SHAs; `0.3.3` was the last hand-built one.
 - **Original brief:** before Phase 5 a release is manual and was error-prone (stale laptop checkouts, a forgotten `newTag`, reusing tags). The workflow should: on push to `master`, run `dotnet test api.Tests`, `npm ci && npm run lint && npm run build` in `web/`; build `linux/arm64,linux/amd64` with buildx and push `ghcr.io/mferraro23/homelab-control-center:<short SHA>`; then set `newTag` in `deploy/kustomization.yaml` to that SHA and commit it back (skip CI on that commit, e.g. `[skip ci]`, so it doesn't loop). Until Phase 6, `kubectl apply -k deploy/` stays manual after CI. PRs should run the tests only (no push). The desktop PC has no Docker, so CI also removes the "build on the laptop" step.
 - **Notes:** the Dockerfile already cross-compiles, so no QEMU setup step is needed. `GITHUB_TOKEN` can push to a private package owned by the same repo (`permissions: packages: write`), and the cluster keeps pulling with `ghcr-pull`. Once CI pushes, the PC's push token can be deleted.
 

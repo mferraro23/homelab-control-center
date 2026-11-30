@@ -20,7 +20,7 @@ export type Settings = {
   navOrder: NavPage[]
 }
 
-export type BoardTab = 'home' | 'music' | 'nodes' | 'services'
+export type BoardTab = 'home' | 'music' | 'nodes' | 'pihole' | 'uptime'
 
 export type NavPage = 'home' | 'music' | 'cluster' | 'uptime' | 'pihole'
 
@@ -92,9 +92,7 @@ function load(): Settings {
       ? saved.hiddenMonitors.filter((id): id is number => Number.isInteger(id))
       : [],
     musicPlayer: typeof saved.musicPlayer === 'string' ? saved.musicPlayer : null,
-    boardTab: (['home', 'music', 'nodes', 'services'] as unknown[]).includes(saved.boardTab)
-      ? (saved.boardTab as BoardTab)
-      : DEFAULT_SETTINGS.boardTab,
+    boardTab: boardTabFrom(saved.boardTab),
     navOrder: navOrderFrom(saved.navOrder),
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
@@ -142,4 +140,13 @@ export function useSettings() {
     update,
     reset,
   }
+}
+
+// The tab the board was left on. Pi-hole and Uptime used to share one "services"
+// tab; a tablet saved on it opens on Pi-hole instead of jumping back to Home.
+function boardTabFrom(saved: unknown): BoardTab {
+  if (saved === 'services') return 'pihole'
+  return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
+    ? (saved as BoardTab)
+    : DEFAULT_SETTINGS.boardTab
 }

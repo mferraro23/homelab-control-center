@@ -810,3 +810,25 @@
     transition: none;
   }
 }
+
+/* Why a down monitor is down, on its tile: nobody taps a wall display for details. */
+.uptime-why {
+  color: var(--warn-text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* On their own tabs, the headings take the section colour. */
+.section-pihole > .board-head h1 {
+  color: var(--pihole);
+}
+
+.section-uptime > .board-head h1 {
+  color: var(--uptime);
+}
+
+.board-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}

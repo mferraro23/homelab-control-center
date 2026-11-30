@@ -4,16 +4,13 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Nov 30, 2026 (Phase 5 CI built, in review; `0.3.3` live).
+Last updated: Nov 30, 2026 (Phase 5 done, `d69625a` live; next is Phase 6).
 
 ## Now
 
-- [ ] **Phase 5: merge the CI PR and watch the first `master` run** (Actions tab → build). All three jobs green, plus a `Deploy <sha> [skip ci]` commit from `github-actions[bot]`. *Phase 5 guide steps 1 and 2.*
-- [ ] **If `publish` fails pushing to GHCR (`denied`/`403`)**: Packages → homelab-control-center → Package settings → Manage Actions access → add repo `homelab-control-center` with **Write**, then re-run. (Claude Code couldn't check this setting: it needs a token with `read:packages`.)
-- [ ] **Deploy the first CI-built image**: `git switch master; git pull` → `kubectl apply -k deploy/` → check the pod's image has the SHA tag. *Step 3.*
 - [ ] **Delete the laptop's GHCR push token** once CI has pushed an image. Keep the cluster's pull token (`ghcr-pull`). *Step 4.*
 
-**Releasing a new version** (once Phase 5 is merged), from either PC: merge a PR → wait for the `Deploy <sha> [skip ci]` commit on `master` → `git switch master; git pull` → `kubectl apply -k deploy/`. No Docker needed; CI builds and tags the image. Every deploy signs everyone out of the controls.
+**Releasing a new version**, from either PC: merge a PR → wait for the `Deploy <sha> [skip ci]` commit on `master` → `git switch master; git pull` → `kubectl apply -k deploy/`. No Docker needed; CI builds and tags the image. Every deploy signs everyone out of the controls.
 
 ## Small open items
 
@@ -42,6 +39,7 @@ Last updated: Nov 30, 2026 (Phase 5 CI built, in review; `0.3.3` live).
 
 ## Done
 
+- [x] **Phase 5 complete** (Nov 30). CI on every PR; merges to `master` build and push a SHA-tagged image and commit `newTag`. First CI image `d69625a` deployed and healthy (`dash.lan` 200, all 4 nodes Ready). Package grants the repo Write under Manage Actions access.
 - [x] **Phase 4 complete** (Nov 30). `0.3.3` live on `dash.lan`: Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR live updates; phone alerts (`/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4); sign-in for controls; Home page by room with switches and light colors/effects; Music page (now playing + embedded Music Assistant at `music.lan`); tablet board tabs; reorderable sidebar.
 - [x] Secrets and config on the cluster: `dashboard-sources` (Pi-hole app password, HA token), `dashboard-auth` (dashboard password), ConfigMap `dashboard-trust` (Pi-hole's CA), `music.lan` route + certificate (`cluster/music-assistant/`).
 - [x] Pi-hole DNS: `dash.lan`, `home.lan`, `kuma.lan`, `music.lan` → `.103`; `ha.lan` → `.112`; `pi.hole` → `.111`.

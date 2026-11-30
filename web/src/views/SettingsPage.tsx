@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { type Auth } from '../auth'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
 import { type Settings } from '../settings'
@@ -12,9 +13,10 @@ type Props = {
   update: (changes: Partial<Settings>) => void
   reset: () => void
   uptime: Polled<UptimeSummary> // every monitor, including hidden ones
+  auth: Auth
 }
 
-function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, uptime }: Props) {
+function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, uptime, auth }: Props) {
   const boardUrl = `${window.location.origin}${window.location.pathname}?layout=board`
 
   return (
@@ -116,12 +118,85 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         />
       </section>
 
+      <ControlsSettings auth={auth} />
+
       <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
 
       <button type="button" className="button-quiet" onClick={reset}>
         Reset to defaults
       </button>
     </>
+  )
+}
+
+// Sign in to use the controls (light switches). The sign-in is a cookie for this
+// browser only, so the wall tablet and your phone each sign in once. Viewing never
+// needs it. Not part of "Reset to defaults": that's for display settings.
+function ControlsSettings({ auth }: { auth: Auth }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const passwordId = useId()
+
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    const problem = await auth.signIn(password)
+    setBusy(false)
+    setError(problem)
+    if (!problem) setPassword('')
+  }
+
+  return (
+    <section className="settings-section">
+      <h2 className="eyebrow">Controls</h2>
+      {!auth.checked && <p className="hint">Checking…</p>}
+      {auth.checked && !auth.controlsEnabled && (
+        <p className="hint">
+          Controls are turned off: the API has no password set (Auth__Password). See docs/phase-4-guide.md.
+        </p>
+      )}
+      {auth.checked && auth.controlsEnabled && auth.signedIn && (
+        <Row
+          title="Signed in"
+          description="This browser can use the light switches on the Home page. Stays signed in for 30 days of not being used."
+          control={() => (
+            <button type="button" className="button-quiet" onClick={() => void auth.signOut()}>
+              Sign out
+            </button>
+          )}
+        />
+      )}
+      {auth.checked && auth.controlsEnabled && !auth.signedIn && (
+        <form className="signin" onSubmit={(event) => void signIn(event)}>
+          <label htmlFor={passwordId} className="setting-title">
+            Dashboard password
+          </label>
+          <p className="setting-description">
+            Needed to switch lights from the Home page. Viewing works without it.
+          </p>
+          <div className="signin-row">
+            <input
+              id={passwordId}
+              type="password"
+              autoComplete="current-password"
+              className="text-input"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            <button type="submit" className="button" disabled={busy || password === ''}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+          </div>
+          {error && (
+            <p className="text-warn" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </section>
   )
 }
 

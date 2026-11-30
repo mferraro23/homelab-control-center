@@ -25,7 +25,9 @@ public class HomeAssistantOptions
     public string? CaCertificatePath { get; set; }
 
     // Which entity domains to show. Everything else (sensors, automations...) is left out.
-    public string[] Domains { get; set; } = ["light", "switch", "fan", "media_player"];
+    // input_boolean is a Home Assistant "Toggle" helper: an on/off switch that exists
+    // only in HA (Settings → Devices & services → Helpers), handy for "Guest mode".
+    public string[] Domains { get; set; } = ["light", "switch", "fan", "input_boolean", "media_player"];
 }
 
 public record HomeEntity(
@@ -38,11 +40,12 @@ public record HomeEntity(
 
 public record HomeSummary(IReadOnlyList<HomeEntity> Entities);
 
-// Home Assistant's REST API, read-only for now: GET /api/states returns every
-// entity's current state. The token goes in an "Authorization: Bearer" header.
+// Home Assistant's REST API. Reading: GET /api/states returns every entity's current
+// state. Commands: POST /api/services/<domain>/<service> (e.g. light/toggle). The
+// token goes in an "Authorization: Bearer" header either way.
 //
-// Commands (turning a light on) come later, and only after the dashboard itself
-// requires a login: see "Commands need authentication first" in docs/PLAN.md.
+// Commands are only reachable through endpoints that require a dashboard sign-in
+// (api/Auth/ControlsAuth.cs): see "Commands need authentication first" in docs/PLAN.md.
 public class HomeAssistantConnector(IHttpClientFactory httpFactory, IOptions<HomeAssistantOptions> options) : IDataSource
 {
     public const string HttpClientName = "homeassistant";
@@ -52,6 +55,10 @@ public class HomeAssistantConnector(IHttpClientFactory httpFactory, IOptions<Hom
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(options.Value.BaseUrl) && !string.IsNullOrWhiteSpace(options.Value.Token);
 
+    // Domains the dashboard may toggle. Media players are shown but not toggled:
+    // "toggle" on a speaker means power, which isn't what anyone wants from a tap.
+    public static readonly string[] ToggleDomains = ["light", "switch", "fan", "input_boolean"];
+
     public async Task<object> FetchAsync(CancellationToken ct)
     {
         var http = httpFactory.CreateClient(HttpClientName);
@@ -59,15 +66,54 @@ public class HomeAssistantConnector(IHttpClientFactory httpFactory, IOptions<Hom
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.Token);
 
         using var response = await http.SendAsync(request, ct);
+        ThrowIfUnauthorized(response);
+        response.EnsureSuccessStatusCode();
+
+        var states = await response.Content.ReadFromJsonAsync<JsonArray>(ct) ?? throw new JsonException("Empty response");
+        return Parse(states, options.Value.Domains);
+    }
+
+    // Turns a light, switch or fan on if it's off and off if it's on, using Home
+    // Assistant's own <domain>.toggle service. Returns false if the entity can't be
+    // toggled from here (wrong domain or a malformed ID), without calling HA.
+    public async Task<bool> ToggleAsync(string entityId, CancellationToken ct)
+    {
+        if (!CanToggle(entityId)) return false;
+        var domain = entityId.Split('.')[0];
+
+        var http = httpFactory.CreateClient(HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/services/{domain}/toggle")
+        {
+            Content = JsonContent.Create(new Dictionary<string, string> { ["entity_id"] = entityId }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.Token);
+
+        using var response = await http.SendAsync(request, ct);
+        ThrowIfUnauthorized(response);
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
+    // "light.kitchen_ceiling": a domain we allow, a dot, then lowercase letters, digits
+    // and underscores, which is all Home Assistant allows in an entity ID. Checking it
+    // here means nothing else can be smuggled into the service URL.
+    public bool CanToggle(string entityId)
+    {
+        var parts = entityId.Split('.');
+        return parts.Length == 2
+            && ToggleDomains.Contains(parts[0])
+            && options.Value.Domains.Contains(parts[0])
+            && parts[1].Length > 0
+            && parts[1].All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
+    }
+
+    private static void ThrowIfUnauthorized(HttpResponseMessage response)
+    {
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new SourceException(
                 "Home Assistant rejected the token (401). Create a new long-lived access token and update HomeAssistant__Token.");
         }
-        response.EnsureSuccessStatusCode();
-
-        var states = await response.Content.ReadFromJsonAsync<JsonArray>(ct) ?? throw new JsonException("Empty response");
-        return Parse(states, options.Value.Domains);
     }
 
     public static HomeSummary Parse(JsonArray states, IReadOnlyCollection<string> domains)

@@ -1,4 +1,6 @@
-﻿using api.Connectors;
+﻿using api.Auth;
+using api.Commands;
+using api.Connectors;
 using api.Sources;
 using k8s;
 using k8s.Autorest;
@@ -43,12 +45,21 @@ builder.Services.AddHttpClient(HomeAssistantConnector.HttpClientName, (sp, http)
 builder.Services.AddSingleton<IDataSource, ClusterSource>();
 builder.Services.AddSingleton<IDataSource, PiHoleConnector>();
 builder.Services.AddSingleton<IDataSource, UptimeKumaConnector>();
-builder.Services.AddSingleton<IDataSource, HomeAssistantConnector>();
+// Home Assistant is also used directly by the command endpoints, so it's registered
+// as itself too, and the IDataSource entry points at that same instance.
+builder.Services.AddSingleton<HomeAssistantConnector>();
+builder.Services.AddSingleton<IDataSource>(sp => sp.GetRequiredService<HomeAssistantConnector>());
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SnapshotStore>();
-builder.Services.AddHostedService<DashboardPoller>();
+// The poller runs in the background (hosted service), and command endpoints ask it to
+// refresh right away, so it's one shared instance registered both ways.
+builder.Services.AddSingleton<DashboardPoller>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DashboardPoller>());
 builder.Services.AddSignalR();
+
+// ---------- Sign-in for controls (viewing stays open). See api/Auth/ControlsAuth.cs ----------
+builder.Services.AddControlsAuth(builder.Configuration);
 
 var app = builder.Build();
 
@@ -75,6 +86,10 @@ app.UseStaticFiles(new StaticFileOptions
                 : "no-cache";
     },
 });
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "OK" }));
 
@@ -103,6 +118,9 @@ app.MapGet("/api/snapshot", (SnapshotStore store) => Results.Ok(store.All()));
 // The live connection (SignalR over WebSockets). Under /api/ so the Vite dev proxy
 // and the Ingress already route it; see vite.config.ts for the WebSocket flag.
 app.MapHub<DashboardHub>("/api/live");
+
+app.MapAuthEndpoints();
+app.MapHomeCommands();
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;

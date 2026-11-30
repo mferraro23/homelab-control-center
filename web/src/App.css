@@ -966,3 +966,67 @@ a.nav-item:hover {
 .hidden-note:hover {
   color: var(--text);
 }
+
+/* ---------- Controls: sign-in form and switches on the Home page ---------- */
+
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.signin-row {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  color: var(--text);
+  font: inherit;
+}
+
+.text-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cell-control {
+  width: 1%; /* as narrow as its switch */
+  text-align: right;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle .switch[aria-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}

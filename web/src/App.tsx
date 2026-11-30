@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Sidebar, { type Page } from './components/Sidebar'
 import { fromSource, type Polled, useLiveSnapshot } from './live'
+import { useAuth } from './auth'
 import { useSettings } from './settings'
 import { useWakeLock } from './useWakeLock'
 import ClusterPage from './views/ClusterPage'
@@ -38,6 +39,7 @@ function App() {
   const uptime = withoutHidden(allUptime, settings.hiddenMonitors)
   const home = fromSource(snapshot.home, connectionError)
   const wakeLockHeld = useWakeLock(settings.keepAwake)
+  const auth = useAuth()
 
   if (route === 'settings') {
     return (
@@ -49,6 +51,7 @@ function App() {
           update={update}
           reset={reset}
           uptime={allUptime}
+          auth={auth}
         />
       </AdminShell>
     )
@@ -71,7 +74,7 @@ function App() {
           hiddenCount={(allUptime.data?.monitors.length ?? 0) - (uptime.data?.monitors.length ?? 0)}
         />
       )}
-      {route === 'home' && <HomePage health={health} home={home} />}
+      {route === 'home' && <HomePage health={health} home={home} auth={auth} />}
       {route === 'cluster' && <ClusterPage health={health} nodes={nodes} />}
     </AdminShell>
   )

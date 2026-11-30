@@ -8,6 +8,10 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Now
 
+- [ ] **Create the `dashboard-auth` Secret** with a dashboard password, **before** releasing the controls. *Phase 4 guide step 9.* Also `dotnet user-secrets --project api set "Auth:Password" "..."` for your local API.
+- [ ] **Merge the controls PR** (sign-in + light toggle), then release it: `git switch master; git pull`, build and push the next number (e.g. `0.3.0`), set `newTag`, `kubectl apply -k deploy/`.
+- [ ] **Give Home Assistant something to switch**: a real light/switch/fan, or a Toggle helper (HA → Settings → Devices & services → Helpers → Create helper → Toggle). HA currently has only media players.
+- [ ] **Test the toggle**: sign in under Settings on `dash.lan`, tap the switch on the Home page, check it changes in HA (and the other way round). That's Phase 4's "done when".
 - [ ] **Make the alert's "Open Cluster" button work**: after Kuma trusts the home CA (the Kuma/Homepage HTTPS item below), change the Cluster monitor's URL in Kuma to `https://dash.lan/api/cluster/health`. The API side is live in `0.2.2`.
 - [ ] **Optional: user-secrets on the laptop** if you'll run the API there (done on the desktop PC). *Phase 4 guide step 3.*
 
@@ -15,7 +19,7 @@ Last updated: Nov 30, 2026 (after Phase 4 rollout).
 
 ## Decisions waiting on you
 
-- [ ] **How should the dashboard authenticate?** Needed before the light toggle, pausing Pi-hole, Wake-on-LAN or a "Rejoin node" button. Options: Tailscale identity headers, Traefik basic auth, or OIDC (Authelia, Pocket ID). Claude can lay out the trade-offs when you're ready.
+- [x] ~~How should the dashboard authenticate?~~ Decided Nov 30: one password, cookie sign-in in the API, for controls only; viewing stays open.
 
 ## Carried forward (from `docs/PLAN.md`)
 

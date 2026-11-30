@@ -1,6 +1,8 @@
-using api.Connectors;
+﻿using api.Connectors;
+using api.Sources;
 using k8s;
 using k8s.Autorest;
+using Microsoft.Extensions.Options;
 using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +15,40 @@ builder.Services.AddSingleton<IKubernetes>(_ =>
 );
 builder.Services.AddSingleton<ClusterConnector>();
 builder.Services.AddProblemDetails();
+
+// ---------- Phase 4: data sources, the poller, and live updates ----------
+//
+// Settings come from configuration: appsettings.json, then user-secrets on a
+// laptop, then environment variables in the pod. In an environment variable the
+// ":" becomes "__", so PiHole:Password is PiHole__Password (see deploy/deployment.yaml).
+builder.Services.Configure<PollingOptions>(builder.Configuration.GetSection(PollingOptions.Section));
+builder.Services.Configure<PiHoleOptions>(builder.Configuration.GetSection(PiHoleOptions.Section));
+builder.Services.Configure<UptimeKumaOptions>(builder.Configuration.GetSection(UptimeKumaOptions.Section));
+builder.Services.Configure<HomeAssistantOptions>(builder.Configuration.GetSection(HomeAssistantOptions.Section));
+
+// One named HttpClient per source, from IHttpClientFactory, which reuses connections
+// safely. Each gets its base address from its options.
+builder.Services.AddHttpClient(PiHoleConnector.HttpClientName, (sp, http) =>
+        http.BaseAddress = BaseAddress(sp.GetRequiredService<IOptions<PiHoleOptions>>().Value.BaseUrl))
+    .ConfigurePrimaryHttpMessageHandler(sp =>
+        TrustedCa.CreateHandler(sp.GetRequiredService<IOptions<PiHoleOptions>>().Value.CaCertificatePath));
+builder.Services.AddHttpClient(UptimeKumaConnector.HttpClientName, (sp, http) =>
+    http.BaseAddress = BaseAddress(sp.GetRequiredService<IOptions<UptimeKumaOptions>>().Value.BaseUrl));
+builder.Services.AddHttpClient(HomeAssistantConnector.HttpClientName, (sp, http) =>
+        http.BaseAddress = BaseAddress(sp.GetRequiredService<IOptions<HomeAssistantOptions>>().Value.BaseUrl))
+    .ConfigurePrimaryHttpMessageHandler(sp =>
+        TrustedCa.CreateHandler(sp.GetRequiredService<IOptions<HomeAssistantOptions>>().Value.CaCertificatePath));
+
+// Every source the poller reads. Adding one = one class + one line here.
+builder.Services.AddSingleton<IDataSource, ClusterSource>();
+builder.Services.AddSingleton<IDataSource, PiHoleConnector>();
+builder.Services.AddSingleton<IDataSource, UptimeKumaConnector>();
+builder.Services.AddSingleton<IDataSource, HomeAssistantConnector>();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SnapshotStore>();
+builder.Services.AddHostedService<DashboardPoller>();
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -41,6 +77,24 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "OK" }));
+
+// For Uptime Kuma (and anything else that only reads status codes): 200 when every
+// node is Ready, 503 otherwise. Answers from the poller's snapshot. See ClusterHealth.
+app.MapGet("/api/cluster/health", (SnapshotStore store, IOptions<PollingOptions> polling, TimeProvider time) =>
+{
+    // Allow three missed rounds before calling the data stale.
+    var maxAge = TimeSpan.FromSeconds(polling.Value.IntervalSeconds * 3 + polling.Value.TimeoutSeconds);
+    var report = ClusterHealth.Evaluate(store.Get("cluster"), time.GetUtcNow(), maxAge);
+    return Results.Json(report, statusCode: report.IsHealthy ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+});
+
+// Everything the dashboard knows, in one GET: the same thing the live connection
+// pushes. Handy for debugging (open it in a browser) and as a fallback.
+app.MapGet("/api/snapshot", (SnapshotStore store) => Results.Ok(store.All()));
+
+// The live connection (SignalR over WebSockets). Under /api/ so the Vite dev proxy
+// and the Ingress already route it; see vite.config.ts for the WebSocket flag.
+app.MapHub<DashboardHub>("/api/live");
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;
@@ -88,3 +142,10 @@ app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Progra
 });
 
 app.Run();
+
+// "http://192.168.50.111" -> "http://192.168.50.111/". The trailing slash matters:
+// without it, a relative path like "api/auth" would replace the last segment of
+// a base URL that has a path. Unconfigured sources get no base address; the poller
+// skips them anyway.
+static Uri? BaseAddress(string? url) =>
+    string.IsNullOrWhiteSpace(url) ? null : new Uri(url.TrimEnd('/') + "/");

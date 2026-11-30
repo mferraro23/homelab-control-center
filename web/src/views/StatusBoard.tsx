@@ -13,13 +13,18 @@ import {
 } from '../cluster'
 import { formatAgo, formatCores, percentOf } from '../format'
 import { type NodeSummary } from '../types/NodeSummary'
-import { type Polled } from '../usePolledJson'
+import { type Polled } from '../live'
+import { serviceAlerts } from '../services'
+import { type HomeSummary, type PiHoleSummary, type UptimeSummary } from '../types/Snapshot'
 import { ApiState, NodesState } from './ClusterPage'
 import { type Health } from './types'
 
 type Props = {
   health: Polled<Health>
   nodes: Polled<NodeSummary[]>
+  pihole: Polled<PiHoleSummary>
+  uptime: Polled<UptimeSummary>
+  home: Polled<HomeSummary>
   clock: '12h' | '24h'
 }
 
@@ -29,9 +34,13 @@ const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed
 
 // Layout C: for a wall-mounted tablet. The left column is readable from across
 // the room (clock, totals, what needs attention); the right has the detail.
-function StatusBoard({ health, nodes, clock }: Props) {
+function StatusBoard({ health, nodes, pihole, uptime, home, clock }: Props) {
   const list = byName(nodes.data ?? [])
   const attention = list.filter((node) => node.status !== 'Ready')
+  // While the live connection is down, every source has the same error; the
+  // "API unreachable" alert already says it, so don't repeat it per source.
+  const alerts = health.error ? [] : serviceAlerts(pihole, uptime, home)
+  const monitors = uptime.data?.monitors ?? []
 
   return (
     <div className="board">
@@ -58,13 +67,29 @@ function StatusBoard({ health, nodes, clock }: Props) {
             <dt>Cluster memory</dt>
             <dd className="mono">{pct(clusterUsage(list, memoryUsed, memoryTotal))}</dd>
           </div>
+          {pihole.configured && (
+            <div>
+              <dt>Ads blocked</dt>
+              <dd className="mono">
+                {pihole.data ? (pihole.data.blockingEnabled ? pct(pihole.data.percentBlocked) : 'off') : 'n/a'}
+              </dd>
+            </div>
+          )}
+          {uptime.configured && (
+            <div>
+              <dt>Services up</dt>
+              <dd className="mono">
+                {uptime.data ? `${monitors.filter((m) => m.status === 'up').length} / ${monitors.length}` : 'n/a'}
+              </dd>
+            </div>
+          )}
         </dl>
 
         <section className="attention" aria-labelledby="attention-heading">
           <h2 id="attention-heading" className="eyebrow">
             Needs attention
           </h2>
-          {attention.length === 0 && !nodes.error && !health.error && (
+          {attention.length === 0 && alerts.length === 0 && !nodes.error && !health.error && (
             <p className="all-clear">
               <i className="dot dot-ok" aria-hidden="true" />
               Nothing right now
@@ -79,6 +104,12 @@ function StatusBoard({ health, nodes, clock }: Props) {
                 {node.statusMessage ?? 'No details from Kubernetes.'}
                 {node.lastHeartbeat && nodes.updatedAt && ` · ${formatAgo(node.lastHeartbeat, nodes.updatedAt)}`}
               </span>
+            </div>
+          ))}
+          {alerts.map((alert) => (
+            <div key={alert.key} className="alert">
+              <b>{alert.title}</b> {alert.problem}
+              <span>{alert.detail}</span>
             </div>
           ))}
           {health.error && (

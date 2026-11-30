@@ -88,27 +88,6 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
       </section>
 
       <section className="settings-section">
-        <h2 className="eyebrow">Data</h2>
-        <Row
-          title="Refresh every"
-          description="How often the dashboard asks the API for new numbers. Phase 4 replaces this with live push updates."
-          control={(labelId) => (
-            <Segmented
-              labelId={labelId}
-              value={settings.refreshSeconds}
-              options={[
-                { value: 5, label: '5 s' },
-                { value: 10, label: '10 s' },
-                { value: 30, label: '30 s' },
-                { value: 60, label: '1 min' },
-              ]}
-              onChange={(refreshSeconds) => update({ refreshSeconds })}
-            />
-          )}
-        />
-      </section>
-
-      <section className="settings-section">
         <h2 className="eyebrow">Wall display</h2>
         <Row
           title="Keep screen awake"

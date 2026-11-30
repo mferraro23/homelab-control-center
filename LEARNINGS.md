@@ -176,6 +176,16 @@ Not necessarily. Whatever the skipped test covers is untested. Read its `Skip` r
 
 Problems hit while building, newest first.
 
+### Phase 4: more sources and live updates
+
+Full guide and concepts: [`docs/phase-4-guide.md`](docs/phase-4-guide.md).
+
+- **Pi-hole redirects `http://` to `https://pi.hole`** (308), with a certificate from Pi-hole's own CA. Calling it by IP over HTTPS fails the name check, and a container doesn't trust that CA. Fix: call `https://pi.hole` (pinned with `hostAliases`), and trust *only* Pi-hole's CA for that one client (`TrustedCa`), instead of turning certificate checks off.
+- **Pi-hole v6 sessions are scarce** (16 by default). Logging in on every poll would fill them and lock out Pi-hole's own web UI. Log in once, reuse the session ID, and log in again only on a 401.
+- **Kuma's status page JSON needs no login**, but only shows monitors that are on that page.
+- **A health endpoint for machines must treat old data as bad.** If the poller stops reaching Kubernetes, the last snapshot still says "all Ready". `/api/cluster/health` returns 503 "Stale" after about 30 s without fresh data.
+- **Keep the probes on `/api/health`.** If the liveness probe used the cluster health, one broken Pi would make Kubernetes restart the dashboard, which can't fix a Pi.
+
 ### Nov 29 power blip: Home Assistant "down"
 
 - **`ha.lan` timed out, but Home Assistant was fine.** Pi-hole's record pointed `ha.lan` at `192.168.50.111` (the Pi-hole box); Home Assistant OS is on the Pi 5 at `.112`. The router's client list showed the real IP.

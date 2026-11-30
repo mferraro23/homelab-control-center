@@ -32,3 +32,8 @@ export function percentOf(used: number | null, total: number): number | null {
   if (used === null || total <= 0) return null
   return Math.min(100, (used / total) * 100)
 }
+
+// 12345 -> "12,345"; 1234567 -> "1.2M". Big counts only need to be roughly right.
+export function formatCount(n: number): string {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n.toLocaleString()
+}

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from 'react'
 export type Settings = {
   layout: 'admin' | 'board'
   theme: 'dark' | 'light' | 'system'
-  refreshSeconds: 5 | 10 | 30 | 60
   clock: '12h' | '24h'
   keepAwake: boolean
 }
@@ -13,7 +12,6 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   layout: 'admin',
   theme: 'dark',
-  refreshSeconds: 10,
   clock: '12h',
   keepAwake: false,
 }
@@ -25,7 +23,6 @@ const STORAGE_KEY = 'homelab.settings.v1'
 const ALLOWED = {
   layout: ['admin', 'board'],
   theme: ['dark', 'light', 'system'],
-  refreshSeconds: [5, 10, 30, 60],
   clock: ['12h', '24h'],
   keepAwake: [true, false],
 } as const
@@ -48,7 +45,6 @@ function load(): Settings {
   return {
     layout: pick('layout', saved.layout),
     theme: pick('theme', saved.theme),
-    refreshSeconds: pick('refreshSeconds', saved.refreshSeconds),
     clock: pick('clock', saved.clock),
     keepAwake: pick('keepAwake', saved.keepAwake),
   }

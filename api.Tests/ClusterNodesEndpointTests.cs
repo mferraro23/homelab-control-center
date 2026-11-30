@@ -8,8 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace api.Tests;
 
-public class ClusterNodesEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class ClusterNodesEndpointTests(ApiFactory factory)
+    : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Nodes_ClusterUnreachable_Returns502Problem()

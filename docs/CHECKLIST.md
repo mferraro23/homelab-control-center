@@ -4,17 +4,13 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Nov 30, 2026 (Phase 6 Argo CD installed, in review; `d69625a` live).
+Last updated: Nov 30, 2026 (Phase 6 done, `adca365` live; next is Phase 7).
 
 ## Now
 
-- [ ] **Phase 6: merge the Argo CD PR, then once:** `git switch master; git pull` → `kubectl apply -f cluster/argocd/apps/root.yaml`. *Phase 6 guide steps 1 and 2.*
-- [ ] **Watch the first hands-off deploy**: the merge's CI run pushes a new image; within ~3 min `kubectl -n argocd get applications` shows all four `Synced`/`Healthy` and the pod runs the new SHA. *Step 3.* (Claude Code can check this for you.)
-- [ ] **Pi-hole DNS: `argocd.lan` → `192.168.50.103`**. *Step 4.*
-- [ ] **Sign in to Argo CD as `admin`, change the password, then delete `argocd-initial-admin-secret`**; save the new password in your password manager. *Step 5.*
-- [ ] **Delete the laptop's GHCR push token** once CI has pushed an image. Keep the cluster's pull token (`ghcr-pull`). *Step 4.*
+- [ ] **Delete the laptop's GHCR push token**: CI pushes images now. Keep the cluster's pull token (`ghcr-pull`). *Phase 5 guide step 4.*
 
-**Releasing a new version** (once Phase 6 is merged): merge a PR. CI builds and tags the image, and Argo CD deploys it within ~3 minutes. Nothing to run. Rollback: revert the `Deploy <sha> [skip ci]` commit. Every deploy signs everyone out of the controls.
+**Releasing a new version:** merge a PR. CI builds and tags the image, and Argo CD deploys it within ~3 minutes. Nothing to run. Rollback: revert the `Deploy <sha> [skip ci]` commit. Every deploy signs everyone out of the controls.
 
 ## Small open items
 
@@ -38,10 +34,11 @@ Last updated: Nov 30, 2026 (Phase 6 Argo CD installed, in review; `d69625a` live
 
 - [ ] **Phase 4 add-on, HTTPS for Home Assistant** (optional): Terminal & SSH add-on, copy the certificate, edit `configuration.yaml`, renewal reminder (~11 months).
 - [ ] **Phase 4 add-on, Sunshine/Moonlight** (optional): gaming PC host/IP, MAC, Sunshine admin login, WoL enabled in BIOS.
-- [ ] **Phase 7:** record the demo video.
+- [ ] **Phase 7 (next):** record the demo video.
 
 ## Done
 
+- [x] **Phase 6 complete** (Nov 30). Argo CD v3.6.3 at `https://argocd.lan` (Pi-hole record added; admin password changed; initial Secret deleted). Four apps Synced/Healthy. Merging PR #17 deployed `adca365` with no `kubectl`.
 - [x] **Phase 5 complete** (Nov 30). CI on every PR; merges to `master` build and push a SHA-tagged image and commit `newTag`. First CI image `d69625a` deployed and healthy (`dash.lan` 200, all 4 nodes Ready). Package grants the repo Write under Manage Actions access.
 - [x] **Phase 4 complete** (Nov 30). `0.3.3` live on `dash.lan`: Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR live updates; phone alerts (`/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4); sign-in for controls; Home page by room with switches and light colors/effects; Music page (now playing + embedded Music Assistant at `music.lan`); tablet board tabs; reorderable sidebar.
 - [x] Secrets and config on the cluster: `dashboard-sources` (Pi-hole app password, HA token), `dashboard-auth` (dashboard password), ConfigMap `dashboard-trust` (Pi-hole's CA), `music.lan` route + certificate (`cluster/music-assistant/`).

@@ -8,7 +8,7 @@ Last updated: Nov 30, 2026 (Phase 6 done; Pi-hole controls in review; then Phase
 
 ## Now
 
-- [ ] **Scene buttons**: after the PR is merged, make a "Good night" script (and any scenes you like) in Home Assistant; they show up on the Home page and the board. *`docs/scenes-guide.md`.*
+- [ ] **Automations**: after the PR is merged, make a "Good night" script (and any scenes you like) in Home Assistant; they show up under the Automations button on the Home page and the board. *`docs/scenes-guide.md`.*
 - [ ] **Merge the Pi-hole controls PR.** CI and Argo CD deploy it (~5 to 10 min). Then sign in again on the board (every deploy signs everyone out) and try **Pause 5 min → Resume** on the Services tab. *`docs/pihole-controls-guide.md`.*
 - [ ] **Delete the laptop's GHCR push token**: CI pushes images now. Keep the cluster's pull token (`ghcr-pull`). *Phase 5 guide step 4.*
 

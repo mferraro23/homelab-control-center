@@ -6,12 +6,12 @@ import { type HomeEntity } from './types/Snapshot'
 // What the Home page shows and can switch. Mirrors HomeAssistantConnector.ToggleDomains.
 export const CONTROL_DOMAINS = ['light', 'switch', 'fan', 'input_boolean']
 
-// Scene buttons: Home Assistant scenes and scripts. Mirrors HomeAssistantConnector.SceneDomains.
+// The Automations list: Home Assistant scenes and scripts. Mirrors HomeAssistantConnector.SceneDomains.
 export const SCENE_DOMAINS = ['scene', 'script']
 
-// The scene buttons, alphabetical. Hide one in HA (Settings → Entities → ⚙ → Visible
-// off) and it disappears here too, which is how to keep helper scripts off the board.
-export function scenesFrom(entities: HomeEntity[]): HomeEntity[] {
+// The Automations list, alphabetical. Hide one in HA (Settings → Entities → ⚙ → Visible
+// off) and it disappears here too, which is how to keep helper scripts out of the list.
+export function automationsFrom(entities: HomeEntity[]): HomeEntity[] {
   return entities
     .filter((e) => SCENE_DOMAINS.includes(e.domain) && e.state !== 'unavailable')
     .sort((a, b) => a.name.localeCompare(b.name))

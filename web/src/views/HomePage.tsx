@@ -1,7 +1,8 @@
 import { type Auth } from '../auth'
 import RoomGrid from '../components/RoomGrid'
+import Automations from '../components/Automations'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
-import { roomsFrom } from '../home'
+import { automationsFrom, roomsFrom } from '../home'
 import { type Polled } from '../live'
 import { type HomeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
@@ -9,12 +10,14 @@ import { type Health } from './types'
 
 type Props = { health: Polled<Health>; home: Polled<HomeSummary>; auth: Auth }
 
+// An Automations button (HA scenes and scripts, in a popup) in the header, then
 // Home Assistant's lights, plugs, fans and toggle helpers, one card per room (the
 // rooms you set in HA), one row per device with its main switch. A device's other
 // switches (a Kasa plug's status LED) are under Settings → Device extras.
 // Speakers are on the Music page.
 function HomePage({ health, home, auth }: Props) {
   const rooms = roomsFrom(home.data?.entities ?? [])
+  const automations = automationsFrom(home.data?.entities ?? [])
   const canControl = auth.controlsEnabled && auth.signedIn
 
   return (
@@ -33,6 +36,9 @@ function HomePage({ health, home, auth }: Props) {
           </p>
         </div>
         <div className="page-meta">
+          {home.updatedAt && (
+            <Automations automations={automations} canControl={canControl} onSignedOut={auth.refresh} />
+          )}
           <ApiState health={health} />
           <UpdatedAt name="Home Assistant" source={home} />
         </div>

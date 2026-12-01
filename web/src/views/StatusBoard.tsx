@@ -6,6 +6,7 @@ import Meter from '../components/Meter'
 import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
+import Automations from '../components/Automations'
 import { SourceMessage } from '../components/SourceStatus'
 import UptimeTile from '../components/UptimeTile'
 import {
@@ -19,7 +20,7 @@ import {
   statusLabel,
 } from '../cluster'
 import { formatAgo, formatCores, percentOf } from '../format'
-import { musicPlayers, pickPlayer, roomsFrom } from '../home'
+import { automationsFrom, musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
@@ -61,6 +62,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
   const tab = settings.boardTab
   const canControl = auth.controlsEnabled && auth.signedIn
   const rooms = roomsFrom(home.data?.entities ?? [])
+  const automations = automationsFrom(home.data?.entities ?? [])
   const lightsOn = rooms.reduce((sum, room) => sum + room.onCount, 0)
   const lightsTotal = rooms.reduce((sum, room) => sum + room.devices.length, 0)
   const players = musicPlayers(home.data?.entities ?? [])
@@ -211,6 +213,11 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
         {tab === 'home' && (
           <>
             <SourceMessage name="Home Assistant" source={home} />
+            {home.updatedAt && (
+              <div className="board-toolbar">
+                <Automations automations={automations} canControl={canControl} onSignedOut={auth.refresh} />
+              </div>
+            )}
             {rooms.length > 0 && <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />}
           </>
         )}

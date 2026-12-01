@@ -6,6 +6,17 @@ import { type HomeEntity } from './types/Snapshot'
 // What the Home page shows and can switch. Mirrors HomeAssistantConnector.ToggleDomains.
 export const CONTROL_DOMAINS = ['light', 'switch', 'fan', 'input_boolean']
 
+// The Automations list: Home Assistant scenes and scripts. Mirrors HomeAssistantConnector.SceneDomains.
+export const SCENE_DOMAINS = ['scene', 'script']
+
+// The Automations list, alphabetical. Hide one in HA (Settings → Entities → ⚙ → Visible
+// off) and it disappears here too, which is how to keep helper scripts out of the list.
+export function automationsFrom(entities: HomeEntity[]): HomeEntity[] {
+  return entities
+    .filter((e) => SCENE_DOMAINS.includes(e.domain) && e.state !== 'unavailable')
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 // One physical thing: a plug, a bulb, a light strip. Some devices have more than one
 // switch (a Kasa plug also has one for its status LED): the main one is `primary`,
 // the rest are `extras`, shown smaller underneath.

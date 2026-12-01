@@ -27,7 +27,9 @@ public class HomeAssistantOptions
     // Which entity domains to show. Everything else (sensors, automations...) is left out.
     // input_boolean is a Home Assistant "Toggle" helper: an on/off switch that exists
     // only in HA (Settings → Devices & services → Helpers), handy for "Guest mode".
-    public string[] Domains { get; set; } = ["light", "switch", "fan", "input_boolean", "media_player"];
+    // scene and script are the dashboard's scene buttons ("Good night", "Movie time"):
+    // a scene sets lights to saved states, a script runs steps (turn off, pause music...).
+    public string[] Domains { get; set; } = ["light", "switch", "fan", "input_boolean", "media_player", "scene", "script"];
 }
 
 public record HomeEntity(
@@ -119,6 +121,9 @@ public class HomeAssistantConnector(
     // "toggle" on a speaker means power, which isn't what anyone wants from a tap.
     public static readonly string[] ToggleDomains = ["light", "switch", "fan", "input_boolean"];
 
+    // Domains the dashboard may run as a one-tap scene button.
+    public static readonly string[] SceneDomains = ["scene", "script"];
+
     public async Task<object> FetchAsync(CancellationToken ct)
     {
         var http = httpFactory.CreateClient(HttpClientName);
@@ -141,6 +146,11 @@ public class HomeAssistantConnector(
     // Play if paused, pause if playing (media_player.media_play_pause).
     public Task<bool> PlayPauseAsync(string entityId, CancellationToken ct) =>
         CanPlayPause(entityId) ? CallServiceAsync("media_player", "media_play_pause", entityId, ct) : Task.FromResult(false);
+
+    // Runs a scene or a script (scene.turn_on / script.turn_on). Both are "fire and
+    // forget": a scene has no off, and a script finishes by itself.
+    public Task<bool> ActivateAsync(string entityId, CancellationToken ct) =>
+        CanActivate(entityId) ? CallServiceAsync(entityId.Split('.')[0], "turn_on", entityId, ct) : Task.FromResult(false);
 
     // Sets brightness, color, white or effect (light.turn_on, which also turns it on).
     // Check the command with ValidateLight first.
@@ -191,6 +201,8 @@ public class HomeAssistantConnector(
     public bool CanToggle(string entityId) => IsValidId(entityId, ToggleDomains);
 
     public bool CanPlayPause(string entityId) => IsValidId(entityId, ["media_player"]);
+
+    public bool CanActivate(string entityId) => IsValidId(entityId, SceneDomains);
 
     public static readonly string[] MediaActions = ["play_pause", "next", "previous", "volume"];
 
@@ -277,7 +289,7 @@ public class HomeAssistantConnector(
     // Hidden entities are skipped, so hiding one in HA hides it here too.
     public const string MetadataTemplate = """
         {%- set ns = namespace(rows=[]) -%}
-        {%- for s in states if s.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player'] and not is_hidden_entity(s.entity_id) -%}
+        {%- for s in states if s.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player', 'scene', 'script'] and not is_hidden_entity(s.entity_id) -%}
         {%- set dev = device_id(s.entity_id) -%}
         {%- set entry = device_attr(dev, 'primary_config_entry') if dev else none -%}
         {%- set ns.rows = ns.rows + [{

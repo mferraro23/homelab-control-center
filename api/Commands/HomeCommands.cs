@@ -30,6 +30,17 @@ public static class HomeCommands
                 home.PlayPauseAsync, ct))
         .RequireControls();
 
+        // POST /api/home/entities/script.good_night/activate
+        // A scene button: runs a Home Assistant scene or script.
+        app.MapPost("/api/home/entities/{entityId}/activate", (
+                string entityId, HomeAssistantConnector home, DashboardPoller poller,
+                ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+            RunAsync(entityId, "Ran", home, poller, logger,
+                home.CanActivate,
+                "Only scenes and scripts can be run",
+                home.ActivateAsync, ct))
+        .RequireControls();
+
         // POST /api/home/entities/light.h6046/light  { "rgb": [255, 120, 0] }
         // Brightness, color, white or effect, checked against what the light supports.
         app.MapPost("/api/home/entities/{entityId}/light", (

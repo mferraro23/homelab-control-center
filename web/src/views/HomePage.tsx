@@ -1,7 +1,8 @@
 import { type Auth } from '../auth'
 import RoomGrid from '../components/RoomGrid'
+import SceneButtons from '../components/SceneButtons'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
-import { roomsFrom } from '../home'
+import { roomsFrom, scenesFrom } from '../home'
 import { type Polled } from '../live'
 import { type HomeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
@@ -9,12 +10,14 @@ import { type Health } from './types'
 
 type Props = { health: Polled<Health>; home: Polled<HomeSummary>; auth: Auth }
 
-// Home Assistant's lights, plugs, fans and toggle helpers, one card per room (the
+// Scene buttons (HA scenes and scripts) across the top, then Home Assistant's
+// lights, plugs, fans and toggle helpers, one card per room (the
 // rooms you set in HA), one row per device with its main switch. A device's other
 // switches (a Kasa plug's status LED) are under Settings → Device extras.
 // Speakers are on the Music page.
 function HomePage({ health, home, auth }: Props) {
   const rooms = roomsFrom(home.data?.entities ?? [])
+  const scenes = scenesFrom(home.data?.entities ?? [])
   const canControl = auth.controlsEnabled && auth.signedIn
 
   return (
@@ -45,6 +48,8 @@ function HomePage({ health, home, auth }: Props) {
           services.
         </p>
       )}
+
+      {home.updatedAt && <SceneButtons scenes={scenes} canControl={canControl} onSignedOut={auth.refresh} />}
 
       {home.updatedAt && rooms.length > 0 && (
         <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />

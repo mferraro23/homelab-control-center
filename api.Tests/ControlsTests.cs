@@ -195,6 +195,51 @@ public class ControlsTests(ControlsFactory factory) : IClassFixture<ControlsFact
         Assert.Equal(before, HomeAssistantCommands);
     }
 
+    [Theory]
+    [InlineData("scene.movie_time", "/api/services/scene/turn_on")]
+    [InlineData("script.good_night", "/api/services/script/turn_on")]
+    public async Task Activate_SignedIn_RunsTheSceneOrScript(string entityId, string service)
+    {
+        var client = await SignedInClient();
+
+        var response = await client.SendAsync(
+            Post($"/api/home/entities/{entityId}/activate"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var call = factory.HomeAssistant.Requests.Last(r => r.Path.StartsWith("/api/services/"));
+        Assert.Equal(service, call.Path);
+        Assert.Contains($"\"entity_id\":\"{entityId}\"", call.Body);
+    }
+
+    [Theory]
+    [InlineData("light.kitchen")] // lights toggle; they aren't "run"
+    [InlineData("automation.wake_up")] // automations aren't scene buttons
+    [InlineData("script.Good_Night")] // HA entity IDs are lowercase
+    [InlineData("script.good_night%2F..%2Fother")]
+    public async Task Activate_AnythingButASceneOrScript_Is400(string entityId)
+    {
+        var client = await SignedInClient();
+        var before = HomeAssistantCommands;
+
+        var response = await client.SendAsync(
+            Post($"/api/home/entities/{entityId}/activate"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(before, HomeAssistantCommands);
+    }
+
+    [Fact]
+    public async Task Activate_NotSignedIn_Is401()
+    {
+        var before = HomeAssistantCommands;
+
+        var response = await factory.CreateClient().SendAsync(
+            Post("/api/home/entities/script.good_night/activate"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(before, HomeAssistantCommands);
+    }
+
     [Fact]
     public async Task PlayPause_NotSignedIn_Is401()
     {

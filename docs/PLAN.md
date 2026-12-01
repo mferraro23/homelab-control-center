@@ -12,7 +12,7 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 | 3 add-on: HTTPS | ✅ Done for `dash.lan` | Kuma and Homepage still to do, in **their own repo**: [`docs/handoff-https-other-apps.md`](handoff-https-other-apps.md). [`docs/https-guide.md`](https-guide.md) |
 | 4. More sources + live updates | ✅ Done | Live as `0.3.3`. Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR push; sign-in for controls; Home by room with switches and light colors; Music page (now playing + embedded Music Assistant); tablet board tabs; reorderable sidebar. [`docs/phase-4-guide.md`](phase-4-guide.md) |
 | 4 add-on: node alerts | ✅ Done | `/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4 |
-| 4 add-ons: HTTPS for Home Assistant, Sunshine/Moonlight | Optional, not started | Specs below; can come after Phase 5 |
+| 4 add-on: HTTPS for Home Assistant | Optional, not started | Spec below |
 | 5. CI | ✅ Done | Live as `d69625a`, the first CI-built image. `.github/workflows/build.yaml`: PRs test; a push to `master` tests, builds arm64 + amd64, pushes `:<short SHA>` to GHCR and commits `newTag`. [`docs/phase-5-guide.md`](phase-5-guide.md) |
 | 6. GitOps | ✅ Done | Argo CD v3.6.3 at `https://argocd.lan` (`cluster/argocd/`), app of apps; live as `adca365`, the first image deployed with no `kubectl`. A merge now reaches `dash.lan` in ~5 to 10 min. [`docs/phase-6-guide.md`](phase-6-guide.md) |
 | Before 7: Pi-hole controls + livelier board | 🔄 **In review** | Pause/resume with countdown, allow from the live "just blocked" feed, allow/deny lists, update blocklists; 24 h chart, ring, animated counters; Uptime sparklines. Tested against the real Pi-hole. [`docs/pihole-controls-guide.md`](pihole-controls-guide.md) |
@@ -41,7 +41,6 @@ Oct 19, 2026 · @michael · **Last updated Nov 30, 2026**
 - **After any power loss, check every service came back.** On Nov 29 a power blip around 10:02 rebooted everything. rp3's stray k3s server broke its certificates, and Home Assistant looked down because `ha.lan` pointed at the wrong box.
 - Uptime Kuma (`kuma.lan`) and Homepage (`home.lan`) run on the cluster, but their manifests live in a **separate repo**. Inside the cluster: `http://uptime-kuma.monitoring.svc` and `http://homepage.homepage.svc` (both port 80). Kuma's public status page slug is `home`.
 - Pi-hole redirects `http://` to `https://pi.hole`, with a certificate from its own CA (`/etc/pihole/tls_ca.crt`).
-- Gaming PC: runs Sunshine natively; not part of the cluster (see the Phase 4 Sunshine add-on).
 - Home Assistant integrations with devices: TP-Link Kasa (3 HS103 plugs), Govee lights local (3 lights), goveelife (Govee cloud: 3 H5083 plugs, API key), Nanoleaf (Office Shapes), Google Cast and Music Assistant (speakers). Rooms: Bedroom, Living Room, Office. The HA token belongs to an admin user (needed for the rooms template).
 
 **The dashboard on the cluster**
@@ -335,39 +334,9 @@ Home Assistant runs on its own Pi 5 (`192.168.50.112`), not behind Traefik, so t
 
 - **Done when:** `https://ha.lan` (and `https://192.168.50.112`) shows a padlock on the PC, phone and wall tablet; Music Assistant opens from it; and the dashboard's Home Assistant connector still works over HTTPS.
 
-#### Phase 4 add-on: Sunshine / Moonlight game streaming
+#### Dropped: Sunshine / Moonlight game streaming
 
-The full request, verbatim: [`docs/feature-requests/sunshine-moonlight.md`](feature-requests/sunshine-moonlight.md).
-
-Sunshine (the streaming host) runs **natively on the gaming PC**, because it needs the GPU. It is never deployed to the Pis. Moonlight (the client) runs on the Fire TV, Steam Deck and phone, over Tailscale when away. The control center only **monitors and links to** Sunshine, plus a couple of convenience actions.
-
-**Build after the rest of Phase 4.** It reuses Phase 4's service section and card/row pattern, its Secret and config pattern, its command authentication, the Home Assistant connector (see Wake-on-LAN below), and the alerts add-on.
-
-**Must have**
-1. **Sunshine service entry**, laid out like the other Phase 4 services: online/offline from a health check against the Sunshine web UI (default `https://<pc-host>:47990`), and a link that opens it in a new tab.
-2. **Gaming PC status, separate from Sunshine**: "PC on, Sunshine down" and "PC off" are different problems and must look different.
-
-**Nice to have**
-3. **Wake-on-LAN** button to wake the PC from the dashboard.
-4. **Active session indicator** (who is streaming, from which client), *if* the Sunshine API exposes it.
-5. **App list** from Sunshine's `/api/apps` (basic auth).
-6. **Alerting** through the Uptime Kuma → ntfy path, low priority. The PC being off is normal and must not page anyone; at most, alert on "PC up but Sunshine down".
-
-**Config and secrets:** PC host or IP, Sunshine port, MAC address (for WoL) and the "PC up" check port are config values (env or ConfigMap). Sunshine admin username and password go in a Kubernetes Secret. Use placeholders; you'll fill in the real values.
-
-**Design decisions to make, and things to check before building:**
-- **Follow the existing patterns.** There are no service cards yet; Phase 4 creates the services UI. Build Sunshine as one more service in that pattern rather than inventing a new one.
-- **Self-signed certificate:** don't turn off certificate validation globally. Give Sunshine its own named `HttpClient` that **pins Sunshine's certificate fingerprint** (a config value). Only if that's impractical, accept any certificate on that one client.
-- **"Is the PC up?" without ping:** the dashboard pod drops all Linux capabilities (no `NET_RAW`), so ICMP ping isn't available. Use a TCP connect to a port that's open whenever the PC is on (configurable, e.g. 445 or 3389), separate from Sunshine's port.
-- **Wake-on-LAN from a pod probably won't work directly.** Magic packets are UDP broadcasts, and broadcasts don't leave the pod network (flannel). Options, best first:
-  1. Ask **Home Assistant** (on the LAN at `192.168.50.112`) to send it through its `wake_on_lan` integration. Phase 4 already talks to Home Assistant.
-  2. A small helper with `hostNetwork: true`. This weakens the pod's isolation, so only use it with a reason.
-  3. Flag it and skip, rather than hacking around it.
-  WoL is a command, so it needs the dashboard authentication decided in Phase 4. The PC's BIOS and network card must have WoL enabled, and it's most reliable over wired Ethernet.
-- **Sunshine API:** confirm the current endpoints against Sunshine's docs for the installed version, since they've changed between versions. Don't assume `/api/apps` or any session endpoint exists until checked.
-- **Moonlight away from home:** Tailscale on the gaming PC, or reach it through the existing subnet routers (rp1, pihole) at its LAN IP.
-
-**Done when:** Sunshine appears on the dashboard with accurate up/down status; gaming PC status is shown separately; clicking through opens the Sunshine web UI; and the nice-to-haves that were built are documented, with any skipped ones noted along with the reason.
+Tried on Nov 30, 2026 (Sunshine on the gaming PC, Moonlight on the Fire TV): too laggy to be worth it, so it's out of the plan. Don't re-propose it unless asked.
 
 ### Phase 5: CI with GitHub Actions
 

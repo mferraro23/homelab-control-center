@@ -27,7 +27,7 @@ public class HomeAssistantOptions
     // Which entity domains to show. Everything else (sensors, automations...) is left out.
     // input_boolean is a Home Assistant "Toggle" helper: an on/off switch that exists
     // only in HA (Settings → Devices & services → Helpers), handy for "Guest mode".
-    // scene and script are the dashboard's scene buttons ("Good night", "Movie time"):
+    // scene and script fill the dashboard's Automations popup ("Good night", "Movie time"):
     // a scene sets lights to saved states, a script runs steps (turn off, pause music...).
     public string[] Domains { get; set; } = ["light", "switch", "fan", "input_boolean", "media_player", "scene", "script"];
 }
@@ -121,7 +121,7 @@ public class HomeAssistantConnector(
     // "toggle" on a speaker means power, which isn't what anyone wants from a tap.
     public static readonly string[] ToggleDomains = ["light", "switch", "fan", "input_boolean"];
 
-    // Domains the dashboard may run as a one-tap scene button.
+    // Domains the dashboard may run from the Automations popup.
     public static readonly string[] SceneDomains = ["scene", "script"];
 
     public async Task<object> FetchAsync(CancellationToken ct)

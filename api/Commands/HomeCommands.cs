@@ -31,7 +31,7 @@ public static class HomeCommands
         .RequireControls();
 
         // POST /api/home/entities/script.good_night/activate
-        // A scene button: runs a Home Assistant scene or script.
+        // From the Automations popup: runs a Home Assistant scene or script.
         app.MapPost("/api/home/entities/{entityId}/activate", (
                 string entityId, HomeAssistantConnector home, DashboardPoller poller,
                 ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>

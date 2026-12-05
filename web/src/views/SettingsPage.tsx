@@ -1,10 +1,20 @@
 import { useId, useState } from 'react'
 import { type Auth } from '../auth'
 import { EntityToggle } from '../components/EntityControls'
+import { SunLightsSwitch } from '../components/SunLights'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
-import { DEFAULT_ACCENT, DEFAULT_NAV_ORDER, NAV_LABELS, type NavPage, type Settings, hexColorFrom } from '../settings'
+import { formatTime } from '../sun'
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_NAV_ORDER,
+  NAV_LABELS,
+  type NavPage,
+  type Settings,
+  hexColorFrom,
+  timeFrom,
+} from '../settings'
 import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
@@ -128,6 +138,51 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
               />
             )}
           />
+          <Row
+            title="Night mode"
+            description="On the status board, shows a dim clock on black during these hours, so the tablet doesn't light up the room. Tap the screen to see the board for 2 minutes. The moon button on the board starts night mode right away."
+            control={(labelId) => (
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-labelledby={labelId}
+                checked={settings.nightMode}
+                onChange={(event) => update({ nightMode: event.target.checked })}
+              />
+            )}
+          />
+          {settings.nightMode && (
+            <Row
+              title="Night hours"
+              description="Local time on this device. It can run past midnight."
+              control={(labelId) => (
+                <span className="time-range" role="group" aria-labelledby={labelId}>
+                  <input
+                    type="time"
+                    className="text-input"
+                    aria-label="Night starts"
+                    value={settings.nightStart}
+                    onChange={(event) => {
+                      const nightStart = timeFrom(event.target.value)
+                      if (nightStart) update({ nightStart })
+                    }}
+                  />
+                  <span className="time-range-to">to</span>
+                  <input
+                    type="time"
+                    className="text-input"
+                    aria-label="Night ends"
+                    value={settings.nightEnd}
+                    onChange={(event) => {
+                      const nightEnd = timeFrom(event.target.value)
+                      if (nightEnd) update({ nightEnd })
+                    }}
+                  />
+                </span>
+              )}
+            />
+          )}
         </section>
 
         <SidebarSettings order={settings.navOrder} update={update} />
@@ -135,6 +190,8 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         <ControlsSettings auth={auth} />
 
         <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
+
+        <SunLightsSettings home={home} auth={auth} clock={settings.clock} />
 
         <DeviceExtras home={home} auth={auth} />
 
@@ -302,6 +359,65 @@ function DeviceExtras({ home, auth }: { home: Polled<HomeSummary>; auth: Auth })
             }
           />
         )),
+      )}
+    </section>
+  )
+}
+
+// "Lights follow the sun": turns the Home Assistant automations behind it on or off.
+// For the whole house, not this device: HA keeps the setting.
+function SunLightsSettings({ home, auth, clock }: { home: Polled<HomeSummary>; auth: Auth; clock: '12h' | '24h' }) {
+  const sun = home.data?.sun
+  if (!home.configured || !home.data) return null
+  const canControl = auth.controlsEnabled && auth.signedIn
+  const automations = sun?.automations ?? []
+
+  return (
+    <section className="settings-section">
+      <h2 className="eyebrow">Lights follow the sun</h2>
+      {automations.length === 0 ? (
+        <p className="hint">
+          Not set up: Home Assistant has no automations whose ID starts with <code>automation.sun_</code>. Add them with{' '}
+          <code>docs/sun-lights-guide.md</code>, and they show up here to turn on and off.
+        </p>
+      ) : (
+        <>
+          <Row
+            title="Lights follow the sun"
+            description={
+              <>
+                For the whole house: Home Assistant runs the schedule, and this turns it on or off.
+                {sun?.nextSetting ? (
+                  <> Next sunset {formatTime(sun.nextSetting, clock)}.</>
+                ) : (
+                  <> Add Home Assistant's Sun integration to see sunset times here.</>
+                )}
+                {!canControl && ' Sign in above to change it.'}
+              </>
+            }
+            control={(labelId) =>
+              canControl && sun ? (
+                <SunLightsSwitch sun={sun} labelId={labelId} onSignedOut={auth.refresh} />
+              ) : (
+                <span className="text-faint">{automations.some((a) => a.enabled) ? 'On' : 'Off'}</span>
+              )
+            }
+          />
+          <ul className="sun-list">
+            {automations.map((a) => (
+              <li key={a.entityId}>
+                <span>{a.name}</span>
+                <span className="text-faint">
+                  {!a.enabled
+                    ? 'off'
+                    : a.lastTriggered
+                      ? `last ran ${new Date(a.lastTriggered).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${formatTime(a.lastTriggered, clock)}`
+                      : 'not run yet'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )

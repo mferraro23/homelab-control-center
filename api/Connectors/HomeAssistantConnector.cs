@@ -88,7 +88,23 @@ public record LightState(
 // Color, white and effect are alternatives: at most one of them per request.
 public record LightCommand(int? BrightnessPct, int[]? Rgb, int? ColorTempKelvin, string? Effect);
 
-public record HomeSummary(IReadOnlyList<HomeEntity> Entities);
+public record HomeSummary(IReadOnlyList<HomeEntity> Entities, SunInfo? Sun = null);
+
+// "Lights follow the sun": the sun's next rise and set (HA's sun.sun entity) and the
+// Home Assistant automations that make up the schedule. Those are found by name:
+// every automation whose ID starts with "automation.sun_" (docs/sun-lights-guide.md).
+// The dashboard turns them on and off together; HA runs them.
+public record SunInfo(
+    bool AboveHorizon,
+    DateTimeOffset? NextSetting,
+    DateTimeOffset? NextRising,
+    IReadOnlyList<SunAutomation> Automations);
+
+public record SunAutomation(
+    string EntityId,
+    string Name, // without the "Sun: " that keeps them together in HA's list
+    bool Enabled,
+    DateTimeOffset? LastTriggered);
 
 // Home Assistant's REST API. Reading: GET /api/states returns every entity's current
 // state. Commands: POST /api/services/<domain>/<service> (e.g. light/toggle). The
@@ -369,7 +385,59 @@ public class HomeAssistantConnector(
             .OrderBy(entity => entity.Domain, StringComparer.Ordinal)
             .ThenBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new HomeSummary(entities);
+        return new HomeSummary(entities, ParseSun(states));
+    }
+
+    public const string SunAutomationPrefix = "automation.sun_";
+
+    // Null when there's neither a sun.sun nor any sun automation. Without sun.sun (HA's
+    // "Sun" integration isn't added) the automations still show, just without times.
+    public static SunInfo? ParseSun(JsonArray states)
+    {
+        var all = states.OfType<JsonObject>().ToList();
+        var sun = all.FirstOrDefault(s => s["entity_id"]?.GetValue<string>() == "sun.sun");
+
+        var automations = all
+            .Where(s => s["entity_id"]?.GetValue<string>() is { } id && IsSunAutomation(id))
+            .Select(s => new SunAutomation(
+                s["entity_id"]!.GetValue<string>(),
+                SunName(s["attributes"]?["friendly_name"]?.GetValue<string>() ?? s["entity_id"]!.GetValue<string>()),
+                s["state"]?.GetValue<string>() == "on",
+                Time(s["attributes"]?["last_triggered"])))
+            .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (sun is null && automations.Count == 0) return null;
+
+        return new SunInfo(
+            sun?["state"]?.GetValue<string>() == "above_horizon",
+            Time(sun?["attributes"]?["next_setting"]),
+            Time(sun?["attributes"]?["next_rising"]),
+            automations);
+    }
+
+    public static bool IsSunAutomation(string entityId) =>
+        entityId.StartsWith(SunAutomationPrefix, StringComparison.Ordinal)
+        && entityId.Length > SunAutomationPrefix.Length
+        && entityId[SunAutomationPrefix.Length..].All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+
+    // "Sun: Living room lamps on at sunset" -> "Living room lamps on at sunset".
+    private static string SunName(string name)
+    {
+        name = name.Trim();
+        return name.StartsWith("Sun:", StringComparison.OrdinalIgnoreCase) ? name[4..].Trim() : name;
+    }
+
+    private static DateTimeOffset? Time(JsonNode? node) =>
+        node?.GetValueKind() == JsonValueKind.String && DateTimeOffset.TryParse(node.GetValue<string>(), out var time) ? time : null;
+
+    // Turns every sun automation on or off (automation.turn_on / turn_off). HA keeps
+    // the setting, so it survives restarts of the dashboard and of HA.
+    public async Task SetSunLightsAsync(bool enabled, IEnumerable<string> automationIds, CancellationToken ct)
+    {
+        foreach (var id in automationIds.Where(IsSunAutomation))
+        {
+            await CallServiceAsync("automation", enabled ? "turn_on" : "turn_off", id, ct);
+        }
     }
 
     private static HomeEntity ToEntity(JsonObject state, IReadOnlyDictionary<string, EntityMetadata>? metadata)

@@ -1,7 +1,7 @@
 /* ============================================================
    Pi-hole (desktop page and the board's Services tab), and the board's
    Uptime tiles. Imported after App.css, so it uses its tokens.
-   Violet (--pihole) is Pi-hole's colour: the blocked bars, the ring, the feed.
+   Violet (--pihole) is Pi-hole's colour: the query count, the feed, the buttons.
    Teal (--uptime) is Uptime Kuma's.
    ============================================================ */
 
@@ -104,16 +104,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-sunken);
-}
-
-.blocking.is-paused {
-  border-color: var(--warn);
-  background: var(--warn-tint);
+  gap: 12px 24px;
 }
 
 .blocking-state {
@@ -183,81 +174,33 @@
   font-size: 14px;
 }
 
-/* ---------- Ring + numbers ---------- */
+/* ---------- Blocking + numbers, one card ---------- */
 
-.pihole-hero {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 16px 20px;
+.pihole-summary {
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
-.ring {
-  position: relative;
-  flex: none;
-}
-
-.ring svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg); /* start filling from 12 o'clock */
-}
-
-.ring circle {
-  fill: none;
-  stroke-width: 9;
-}
-
-.ring-track {
-  stroke: var(--track);
-}
-
-.ring-fill {
-  stroke: var(--pihole);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.ring.is-idle .ring-fill {
-  stroke: var(--faint);
-}
-
-.ring-label {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.ring-value {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.ring-caption {
-  color: var(--muted);
-  font-size: 12px;
+.pihole-summary:has(.blocking.is-paused) {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 6%, var(--bg-sunken));
 }
 
 .pihole-numbers {
-  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 14px 20px;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .pihole-number dt {
+  margin-bottom: 2px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
 }
 
 .pihole-number dd {
@@ -265,8 +208,8 @@
 }
 
 .pihole-number-value {
-  font-size: 28px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -285,7 +228,7 @@
   margin: 0;
   padding: 14px 18px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
@@ -303,61 +246,66 @@
   flex-wrap: wrap;
   gap: 14px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
-.swatch {
+.key {
   display: inline-block;
-  width: 10px;
-  height: 10px;
   margin-right: 4px;
-  border-radius: 3px;
-  vertical-align: -1px;
+  vertical-align: middle;
 }
 
-.swatch-total {
-  background: var(--chart-total);
+.key-total {
+  width: 12px;
+  height: 2px;
+  background: var(--chart-line);
 }
 
-.swatch-blocked {
-  background: var(--pihole);
+.key-blocked {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--chart-fill);
+}
+
+.activity-peak {
+  color: var(--chart-peak);
 }
 
 .activity-chart {
   display: block;
   width: 100%;
-  height: 110px;
+  height: 118px;
+  overflow: visible;
+  animation: wipe-in 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .activity-compact .activity-chart {
-  height: 70px;
+  height: 90px;
 }
 
-.activity-bar {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+.activity-area {
+  fill: color-mix(in srgb, var(--chart-fill) 45%, transparent);
 }
 
-.activity-bar rect {
-  transition: y 0.6s ease, height 0.6s ease;
+.activity-line {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
 }
 
-.bar-total {
-  fill: var(--chart-total);
+.activity-dot {
+  fill: var(--chart-peak);
 }
 
-.bar-blocked {
-  fill: var(--pihole);
-}
-
-.activity-bar:hover .bar-total {
-  fill: var(--muted);
-}
-
-/* The bucket being filled right now glows softly. */
-.activity-bar.is-latest .bar-blocked {
-  animation: glow 2.4s ease-in-out infinite;
+@keyframes wipe-in {
+  from {
+    clip-path: inset(-8px 100% -8px 0);
+  }
+  to {
+    clip-path: inset(-8px 0 -8px 0);
+  }
 }
 
 .activity-axis {
@@ -387,7 +335,7 @@
 .lists {
   padding: 14px 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
@@ -595,7 +543,6 @@
   font-size: 13px;
 }
 
-
 /* ---------- Board versions: bigger targets, section colours ---------- */
 
 .pihole-board .pill {
@@ -613,30 +560,9 @@
 }
 
 .pihole-board .pihole-number-value {
-  font-size: 30px;
+  font-size: 26px;
 }
 
-/* ---------- Uptime tiles ---------- */
-
-.uptime-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-}
-
-.uptime-tile {
-  position: relative;
-  overflow: hidden;
-  background: var(--bg-sunken);
-  transition: border-color 0.3s, background 0.3s;
-}
-
-.uptime-tile.board-tile-attn {
-  background: var(--warn-tint);
-}
-
-.uptime-24h {
-  color: var(--faint);
-  font-size: 12px;
-}
 
 .spark {
   display: block;
@@ -655,21 +581,8 @@
   fill: var(--uptime-soft);
 }
 
-.board-tile-attn .spark-line {
-  stroke: var(--warn);
-}
-
-.board-tile-attn .spark-area {
-  fill: var(--warn-tint);
-}
-
 .spark-down {
   fill: var(--bad);
-}
-
-/* A healthy service's dot pulses gently: the board is visibly alive. */
-.dot-pulse {
-  animation: pulse 2.4s ease-out infinite;
 }
 
 /* ---------- Motion ---------- */
@@ -685,16 +598,6 @@
   }
 }
 
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 7px transparent;
-  }
-}
-
 @keyframes blink {
   0%,
   100% {
@@ -702,16 +605,6 @@
   }
   50% {
     opacity: 0.3;
-  }
-}
-
-@keyframes glow {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
   }
 }
 
@@ -745,41 +638,30 @@
   .pihole-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .pihole-hero {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .pihole-hero .ring {
-    align-self: center;
+@media (max-width: 760px) {
+  .pihole-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .blocking-orb::after,
   .live-dot,
-  .dot-pulse,
-  .activity-bar.is-latest .bar-blocked,
   .feed-item.is-new,
   .pill.is-spinning .pill-icon {
     animation: none;
   }
 
-  .activity-bar,
-  .activity-bar rect,
-  .ring-fill,
+  .activity-chart {
+    animation: none;
+  }
+
   .top-bar,
   .pill {
     transition: none;
   }
-}
-
-/* Why a down monitor is down, on its tile: nobody taps a wall display for details. */
-.uptime-why {
-  color: var(--warn-text);
-  font-size: 12px;
-  line-height: 1.35;
 }
 
 /* ---------- Settings: accent colour ---------- */
@@ -850,21 +732,148 @@
   margin-left: 0;
 }
 
-.uptime-tile-head {
+
+/* ---------- Uptime: one row per monitor ---------- */
+
+.uptime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uptime-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) 96px 64px 56px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  background: var(--bg-sunken);
+}
+
+.uptime-row-head {
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.uptime-row.is-attn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-tint);
+}
+
+.uptime-name {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
-.uptime-tile-head .board-tile-label {
+.uptime-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.uptime-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The desktop Uptime page uses the board's tiles, a bit wider for the extra detail. */
-.uptime-page-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+.uptime-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uptime-beats {
+  display: flex;
+  gap: 3px;
+  height: 18px;
+}
+
+.beat {
+  flex: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--uptime) 55%, var(--bg-sunken));
+}
+
+.beat-down {
+  background: var(--warn);
+}
+
+.beat-pending,
+.beat-maintenance,
+.beat-unknown {
+  background: var(--track);
+}
+
+.uptime-num {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.uptime-pct {
+  color: var(--uptime);
+  font-weight: 700;
+}
+
+.uptime-pct.text-warn {
+  color: var(--warn-text);
+}
+
+.uptime-row .spark {
+  height: 24px;
+}
+
+.is-attn .spark-line {
+  stroke: var(--warn);
+}
+
+.is-attn .spark-area {
+  fill: var(--warn-tint);
+}
+
+/* Phones: name and uptime on top, the checks underneath. */
+@media (max-width: 760px) {
+  .uptime-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .uptime-row-head {
+    display: none;
+  }
+
+  .uptime-beats {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .uptime-row > :nth-child(3),
+  .uptime-row > :nth-child(4) {
+    display: none;
+  }
+}
+
+/* The board: a size up, readable across the room. */
+.board .uptime-row {
+  padding: 12px 16px;
+}
+
+.board .uptime-title {
+  font-size: 15px;
 }

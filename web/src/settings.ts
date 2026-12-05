@@ -18,7 +18,7 @@ export type Settings = {
   boardTab: BoardTab
   // The sidebar's order on this device. The first one is the page "/" opens.
   navOrder: NavPage[]
-  // The highlight colour (Pi-hole's blocked bars, ring, buttons, the tab icon's dot),
+  // The highlight colour (page tags, Pi-hole's query count and feed, buttons, the tab icon's dot),
   // as "#rrggbb". null: the built-in violet, which has its own light and dark shades.
   accentColor: string | null
 }
@@ -150,10 +150,8 @@ export function useSettings() {
   }
 }
 
-// The tab the board was left on. Pi-hole and Uptime used to share one "services"
-// tab; a tablet saved on it opens on Pi-hole instead of jumping back to Home.
+// The tab the board was left on; anything unknown opens Home.
 function boardTabFrom(saved: unknown): BoardTab {
-  if (saved === 'services') return 'pihole'
   return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
     ? (saved as BoardTab)
     : DEFAULT_SETTINGS.boardTab
@@ -195,21 +193,19 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-// The tab icon (public/favicon.svg) drawn again with the accent dot in the chosen
-// colour. favicon.svg itself stays as what shows before the app has loaded.
+// The tab icon (public/favicon.svg) drawn again with its dot in the chosen accent.
+// favicon.svg itself stays as what shows before the app has loaded.
 function setFavicon(color: string) {
-  const dots = [0, 1, 2, 3, 4, 5, 6, 7]
-    .map((i) => {
-      const x = 8.5 + (i % 3) * 7.5
-      const y = 8.5 + Math.floor(i / 3) * 7.5
-      const dim = i === 5 || i === 6 ? ' opacity="0.35"' : ''
-      return `<circle cx="${x}" cy="${y}" r="2.6"${dim}/>`
-    })
-    .join('')
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
-    `<rect width="32" height="32" rx="8" fill="#1c1c1c"/><g fill="#f1f1f1">${dots}</g>` +
-    `<circle cx="23.5" cy="23.5" r="2.6" fill="${color}"/></svg>`
+  const svg = FAVICON.replace(DEFAULT_ACCENT, color)
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
+
+// Keep in step with public/favicon.svg: the sidebar's mark (a rounded square with
+// a plus) on a dark tile, with an accent dot in the corner.
+const FAVICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+  '<rect width="32" height="32" rx="8" fill="#101012"/>' +
+  '<g fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="7" y="7" width="18" height="18" rx="4"/><path d="M16 11.5v9M11.5 16h9"/></g>' +
+  `<circle cx="25" cy="25" r="4" fill="${DEFAULT_ACCENT}" stroke="#101012" stroke-width="2"/></svg>`

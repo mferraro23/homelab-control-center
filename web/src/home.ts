@@ -133,3 +133,25 @@ export function pickPlayer(players: HomeEntity[], chosen: string | null): HomeEn
     players.find((p) => p.entityId === chosen) ?? players.find((p) => p.state === 'playing') ?? players[0] ?? null
   )
 }
+
+export type RoomKind = 'bedroom' | 'living' | 'office' | 'kitchen' | 'other'
+
+// Which icon a room gets, from words in its Home Assistant name.
+export function roomKind(name: string): RoomKind {
+  const n = name.toLowerCase()
+  if (/bed|nursery|guest/.test(n)) return 'bedroom'
+  if (/living|lounge|family|den|tv/.test(n)) return 'living'
+  if (/office|study|desk|work/.test(n)) return 'office'
+  if (/kitchen|dining/.test(n)) return 'kitchen'
+  return 'other'
+}
+
+// The colour a room's icon glows: the first light that's on and reports a colour.
+// null when no coloured light is on.
+export function roomGlow(room: Room): string | null {
+  for (const device of room.devices) {
+    const { state, light } = device.primary
+    if (state === 'on' && light?.rgb) return rgbCss(light.rgb)
+  }
+  return null
+}

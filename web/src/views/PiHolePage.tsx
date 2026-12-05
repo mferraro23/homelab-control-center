@@ -16,7 +16,10 @@ function PiHolePage({ health, pihole, auth }: Props) {
     <>
       <header className="page-head">
         <div>
-          <h1>Pi-hole</h1>
+          <div className="page-title">
+            <span className="page-tag tag-sage">DNS</span>
+            <h1>Pi-hole</h1>
+          </div>
           <p className="subtitle">DNS and ad blocking for the whole network</p>
         </div>
         <div className="page-meta">

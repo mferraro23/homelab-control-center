@@ -15,7 +15,10 @@ function ClusterPage({ health, nodes }: Props) {
     <>
       <header className="page-head">
         <div>
-          <h1>Cluster</h1>
+          <div className="page-title">
+            <span className="page-tag tag-neutral">k3s</span>
+            <h1>Cluster</h1>
+          </div>
           <p className="subtitle">k3s nodes on your Raspberry Pis</p>
         </div>
         <div className="page-meta">
@@ -78,6 +81,8 @@ export function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
         </p>
       )}
 
+      <hr className="node-divider" />
+
       <Metric
         label={`${node.name} CPU`}
         name="CPU"
@@ -90,7 +95,7 @@ export function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
       />
       <Metric
         label={`${node.name} memory`}
-        name="Memory"
+        name="MEM"
         percent={percentOf(node.memoryUsedBytes, node.memoryBytes)}
         detail={
           node.memoryUsedBytes === null
@@ -105,12 +110,16 @@ export function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
 function Metric({ label, name, percent, detail }: { label: string; name: string; percent: number | null; detail: string }) {
   return (
     <div className="metric">
-      <span className="metric-name">{name}</span>
-      <span className={`metric-value num ${percent === null ? 'text-faint' : ''}`}>
-        {percent === null ? 'n/a' : `${Math.round(percent)}%`}
-      </span>
+      <div className="metric-top num">
+        <span>
+          {name}
+          <span className={`metric-value ${percent === null ? 'text-faint' : ''}`}>
+            {percent === null ? 'n/a' : `${Math.round(percent)}%`}
+          </span>
+        </span>
+        <span>{detail}</span>
+      </div>
       <Meter label={label} percent={percent} />
-      <span className="metric-detail num">{detail}</span>
     </div>
   )
 }

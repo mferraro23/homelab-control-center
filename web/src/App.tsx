@@ -40,6 +40,8 @@ function App() {
   // Monitors hidden in Settings are left out everywhere except the Settings page.
   const uptime = withoutHidden(allUptime, settings.hiddenMonitors)
   const home = fromSource(snapshot.home, connectionError)
+  const weather = fromSource(snapshot.weather, connectionError)
+  const news = fromSource(snapshot.news, connectionError)
   const wakeLockHeld = useWakeLock(settings.keepAwake)
   const auth = useAuth()
   // Red counts in the sidebar: nodes that aren't Ready, monitors that are down.
@@ -80,6 +82,8 @@ function App() {
         pihole={pihole}
         uptime={uptime}
         home={home}
+        weather={weather}
+        news={news}
         auth={auth}
         settings={settings}
         update={update}

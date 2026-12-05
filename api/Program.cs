@@ -27,6 +27,7 @@ builder.Services.Configure<PollingOptions>(builder.Configuration.GetSection(Poll
 builder.Services.Configure<PiHoleOptions>(builder.Configuration.GetSection(PiHoleOptions.Section));
 builder.Services.Configure<UptimeKumaOptions>(builder.Configuration.GetSection(UptimeKumaOptions.Section));
 builder.Services.Configure<HomeAssistantOptions>(builder.Configuration.GetSection(HomeAssistantOptions.Section));
+builder.Services.Configure<NewsOptions>(builder.Configuration.GetSection(NewsOptions.Section));
 
 // One named HttpClient per source, from IHttpClientFactory, which reuses connections
 // safely. Each gets its base address from its options.
@@ -40,6 +41,14 @@ builder.Services.AddHttpClient(HomeAssistantConnector.HttpClientName, (sp, http)
         http.BaseAddress = BaseAddress(sp.GetRequiredService<IOptions<HomeAssistantOptions>>().Value.BaseUrl))
     .ConfigurePrimaryHttpMessageHandler(sp =>
         TrustedCa.CreateHandler(sp.GetRequiredService<IOptions<HomeAssistantOptions>>().Value.CaCertificatePath));
+// Public RSS feeds. A short timeout per feed, so one slow site is skipped instead of
+// using up the poll's whole time limit, and a size cap (OpenAI's feed is ~1 MB).
+builder.Services.AddHttpClient(NewsConnector.HttpClientName, http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(6);
+    http.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-control-center/1.0");
+});
 
 // Every source the poller reads. Adding one = one class + one line here.
 builder.Services.AddSingleton<IDataSource, ClusterSource>();
@@ -52,6 +61,10 @@ builder.Services.AddSingleton<IDataSource, UptimeKumaConnector>();
 // as itself too, and the IDataSource entry points at that same instance.
 builder.Services.AddSingleton<HomeAssistantConnector>();
 builder.Services.AddSingleton<IDataSource>(sp => sp.GetRequiredService<HomeAssistantConnector>());
+// Weather for the board, from Home Assistant's weather entity (same address and token).
+builder.Services.AddSingleton<IDataSource, WeatherConnector>();
+// Tech and AI headlines for the board, from public RSS feeds (News:Enabled to turn off).
+builder.Services.AddSingleton<IDataSource, NewsConnector>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SnapshotStore>();

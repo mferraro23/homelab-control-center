@@ -1,4 +1,6 @@
 import { type Auth } from '../auth'
+import BoardNews from '../components/BoardNews'
+import BoardWeather from '../components/BoardWeather'
 import Clock from '../components/Clock'
 import { BrandMark, NavIcon, type Page } from '../components/Sidebar'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
@@ -24,7 +26,13 @@ import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
 import { serviceAlerts } from '../services'
-import { type HomeSummary, type PiHoleSummary, type UptimeSummary } from '../types/Snapshot'
+import {
+  type HomeSummary,
+  type NewsSummary,
+  type PiHoleSummary,
+  type UptimeSummary,
+  type WeatherSummary,
+} from '../types/Snapshot'
 import { ApiState, NodeCard, NodesState } from './ClusterPage'
 import { type Health } from './types'
 
@@ -34,6 +42,8 @@ type Props = {
   pihole: Polled<PiHoleSummary>
   uptime: Polled<UptimeSummary>
   home: Polled<HomeSummary>
+  weather: Polled<WeatherSummary>
+  news: Polled<NewsSummary>
   auth: Auth
   settings: Settings
   update: (changes: Partial<Settings>) => void
@@ -55,7 +65,7 @@ const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed
 // (lights by room), Music (now playing + Music Assistant), Nodes, Pi-hole and Uptime. The tablet remembers
 // which tab it was on. Switches and playback need the same sign-in as elsewhere
 // (Settings → Controls), once per device.
-function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, update }: Props) {
+function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth, settings, update }: Props) {
   const clock = settings.clock
   const tab = settings.boardTab
   const canControl = auth.controlsEnabled && auth.signedIn
@@ -88,6 +98,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
           </span>
         </div>
         <Clock format={clock} />
+        {weather.data && <BoardWeather weather={weather.data} />}
 
         <dl className="facts">
           <div>
@@ -178,6 +189,8 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
             </div>
           )}
         </section>
+
+        {news.data && news.data.items.length > 0 && <BoardNews items={news.data.items} />}
 
         <a className="board-settings" href="#/settings">
           <NavIcon page="settings" />

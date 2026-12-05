@@ -886,19 +886,36 @@ a.nav-item:hover {
   font-size: 14px;
 }
 
+/* Same look as the board's tabs: icon and name, no box. A line above sets it
+   apart from the alerts. 44 px tall, like the tabs, for tapping on the wall. */
 .board-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   margin-top: auto;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.board-settings .nav-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .board-settings:hover {
   color: var(--text);
+}
+
+.board-settings:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .board-main {
@@ -910,7 +927,6 @@ a.nav-item:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-board);
   background: var(--bg);
-  box-shadow: var(--board-shadow);
 }
 
 /* Nodes tab: design B's node cards, two across so they read from the room. */
@@ -1858,7 +1874,7 @@ a.nav-item:hover {
   z-index: 5;
   gap: 6px;
   margin: 0 -24px 20px;
-  padding: 14px 24px;
+  padding: 14px 24px 14px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -1870,22 +1886,29 @@ a.nav-item:hover {
   }
 }
 
-/* Pill tabs, like the sidebar's pages: the current one sits on a card.
-   Each is 44 px tall, easy to hit from arm's length on a wall. */
+/* Plain tabs, icon and name, no box around them. The current one is brighter,
+   with its icon in the accent colour and a short underline. Each is still 44 px
+   tall, easy to hit from arm's length on a wall. */
 .board-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   height: 44px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: var(--r-inner);
+  padding: 0 12px;
+  border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: color 160ms ease;
+}
+
+.board-tab .nav-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .board-tab:hover {
@@ -1894,8 +1917,22 @@ a.nav-item:hover {
 
 .board-tab[aria-current='page'] {
   color: var(--text);
-  border-color: var(--line-strong);
-  background: var(--bg-sunken);
+  font-weight: 600;
+}
+
+.board-tab[aria-current='page'] .nav-icon {
+  color: var(--accent);
+}
+
+.board-tab[aria-current='page']::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 2px;
+  left: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
 }
 
 .board-tab:focus-visible {

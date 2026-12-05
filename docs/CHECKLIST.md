@@ -35,7 +35,6 @@ Last updated: Nov 30, 2026 (Phase 6 done; Pi-hole controls in review; then Phase
 ## Later phases
 
 - [ ] **Phase 4 add-on, HTTPS for Home Assistant** (optional): Terminal & SSH add-on, copy the certificate, edit `configuration.yaml`, renewal reminder (~11 months).
-- [ ] **Phase 4 add-on, Sunshine/Moonlight** (optional): gaming PC host/IP, MAC, Sunshine admin login, WoL enabled in BIOS.
 - [ ] **Phase 7 (next):** record the demo video.
 
 ## Done

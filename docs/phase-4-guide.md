@@ -311,7 +311,7 @@ Optional, in any order:
 1. **Pause Pi-hole blocking** from the dashboard (e.g. 5 minutes), behind the same sign-in.
 2. **Faster Home Assistant updates:** HA has its own WebSocket API that pushes state changes. Subscribing to it instead of polling every 10 s would make a change in the HA app appear in under a second.
 3. **Sign-ins that survive deploys:** keep the cookie-signing keys in a Kubernetes Secret.
-4. **Add-ons:** HTTPS for Home Assistant, then Sunshine/Moonlight (see `docs/PLAN.md`).
+4. **Add-on:** HTTPS for Home Assistant (see `docs/PLAN.md`).
 
 ## Check yourself
 

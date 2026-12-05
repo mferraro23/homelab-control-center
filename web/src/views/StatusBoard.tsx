@@ -1,6 +1,6 @@
 import { type Auth } from '../auth'
 import Clock from '../components/Clock'
-import { BrandMark } from '../components/Sidebar'
+import { BrandMark, NavIcon, type Page } from '../components/Sidebar'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
@@ -39,12 +39,13 @@ type Props = {
   update: (changes: Partial<Settings>) => void
 }
 
-const TABS: { tab: BoardTab; label: string }[] = [
-  { tab: 'home', label: 'Home' },
-  { tab: 'music', label: 'Music' },
-  { tab: 'nodes', label: 'Nodes' },
-  { tab: 'pihole', label: 'Pi-hole' },
-  { tab: 'uptime', label: 'Uptime' },
+// icon: which of the sidebar's page icons the tab shows.
+const TABS: { tab: BoardTab; label: string; icon: Page }[] = [
+  { tab: 'home', label: 'Home', icon: 'home' },
+  { tab: 'music', label: 'Music', icon: 'music' },
+  { tab: 'nodes', label: 'Nodes', icon: 'cluster' },
+  { tab: 'pihole', label: 'Pi-hole', icon: 'pihole' },
+  { tab: 'uptime', label: 'Uptime', icon: 'uptime' },
 ]
 
 const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed(1)}%`)
@@ -179,6 +180,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
         </section>
 
         <a className="board-settings" href="#/settings">
+          <NavIcon page="settings" />
           Settings
         </a>
       </aside>
@@ -187,7 +189,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
           takes whatever height is left, so nothing scrolls but Music Assistant itself. */}
       <main className={`board-main ${tab === 'music' ? 'board-main-fill' : ''}`}>
         <nav className="board-tabs" aria-label="Board">
-          {TABS.map(({ tab: t, label }) => (
+          {TABS.map(({ tab: t, label, icon }) => (
             <button
               key={t}
               type="button"
@@ -195,6 +197,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
               aria-current={tab === t ? 'page' : undefined}
               onClick={() => update({ boardTab: t })}
             >
+              <NavIcon page={icon} />
               {label}
             </button>
           ))}

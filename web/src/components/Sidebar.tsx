@@ -113,7 +113,7 @@ const STROKE = {
 } as const
 
 // One line icon per page, all on the same 24px grid and stroke.
-function NavIcon({ page }: { page: Page }) {
+export function NavIcon({ page }: { page: Page }) {
   const paths: Record<Page, React.ReactNode> = {
     home: (
       <>

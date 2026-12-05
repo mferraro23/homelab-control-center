@@ -859,6 +859,59 @@ a.nav-item:hover {
   margin: 0;
 }
 
+/* The top of the board's left column: clock, date and weather, then the totals.
+   When the column is wide enough (a big tablet), the totals sit to the right of the
+   clock in a smaller card, which leaves the news more room below. */
+.board-side {
+  container-type: inline-size;
+}
+
+.board-top {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.board-now {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@container (min-width: 380px) {
+  .board-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+  }
+
+  .board-top .facts {
+    padding: 2px 10px;
+  }
+
+  .board-side .board-top .facts > div {
+    gap: 8px;
+    padding-block: 4px;
+    font-size: 12.5px;
+  }
+
+  .board-top .board-weather {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .board-top .board-weather-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .board-top .board-weather-temp {
+    font-size: 26px;
+  }
+}
+
 /* Weather under the clock: icon, temperature now, today's high and low. */
 .board-weather {
   display: flex;
@@ -994,16 +1047,46 @@ a.nav-item:hover {
   font-size: 14px;
 }
 
-/* Same look as the board's tabs: icon and name, no box. A line above sets it
-   apart from the alerts. 44 px tall, like the tabs, for tapping on the wall. */
+/* The bottom row: Settings on the left, the all-clear on the right. A line above
+   sets it apart from the news. */
+.board-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.board-foot .all-clear {
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* The long wording when there's room beside Settings, "All clear" when there isn't. */
+.all-clear-short {
+  display: none;
+}
+
+@container (max-width: 330px) {
+  .all-clear-long {
+    display: none;
+  }
+
+  .all-clear-short {
+    display: inline;
+  }
+}
+
+/* Same look as the board's tabs: icon and name, no box. 44 px tall, like the
+   tabs, for tapping on the wall. */
 .board-settings {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 15px;
   font-weight: 500;
@@ -1241,7 +1324,7 @@ a.nav-item:hover {
     padding: 20px 16px;
   }
 
-  .board-settings {
+  .board-foot {
     margin-top: 0;
   }
 

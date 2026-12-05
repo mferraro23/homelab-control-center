@@ -109,105 +109,117 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
             <span className="brand-host">{window.location.hostname}</span>
           </span>
         </div>
-        <Clock format={clock} />
-        {weather.data && <BoardWeather weather={weather.data} />}
+        {/* Clock and weather beside the totals when the column is wide enough (see
+            .board-top in App.css); stacked when it isn't. */}
+        <div className="board-top">
+          <div className="board-now">
+            <Clock format={clock} />
+            {weather.data && <BoardWeather weather={weather.data} />}
+          </div>
 
-        <dl className="facts">
-          <div>
-            <dt>API</dt>
-            <dd>
-              <ApiState health={health} short />
-            </dd>
-          </div>
-          <div>
-            <dt>Nodes ready</dt>
-            <dd className="mono">{nodes.data ? `${readyCount(list)} / ${list.length}` : 'n/a'}</dd>
-          </div>
-          <div>
-            <dt>Cluster CPU</dt>
-            <dd className="mono">{pct(clusterUsage(list, cpuUsed, cpuTotal))}</dd>
-          </div>
-          <div>
-            <dt>Cluster memory</dt>
-            <dd className="mono">{pct(clusterUsage(list, memoryUsed, memoryTotal))}</dd>
-          </div>
-          {pihole.configured && (
+          <dl className="facts">
             <div>
-              <dt>Ads blocked</dt>
-              <dd className="mono">
-                {pihole.data ? (pihole.data.blockingEnabled ? pct(pihole.data.percentBlocked) : 'off') : 'n/a'}
+              <dt>API</dt>
+              <dd>
+                <ApiState health={health} short />
               </dd>
             </div>
-          )}
-          {home.configured && lightsTotal > 0 && (
             <div>
-              <dt>Devices on</dt>
-              <dd className="mono">
-                {lightsOn} / {lightsTotal}
-              </dd>
+              <dt>Nodes ready</dt>
+              <dd className="mono">{nodes.data ? `${readyCount(list)} / ${list.length}` : 'n/a'}</dd>
             </div>
-          )}
-          {nowPlaying?.media?.title && (
             <div>
-              <dt>Playing</dt>
-              <dd className="board-playing">{nowPlaying.media.title}</dd>
+              <dt>Cluster CPU</dt>
+              <dd className="mono">{pct(clusterUsage(list, cpuUsed, cpuTotal))}</dd>
             </div>
-          )}
-          {uptime.configured && (
             <div>
-              <dt>Services up</dt>
-              <dd className="mono">
-                {uptime.data ? `${monitors.filter((m) => m.status === 'up').length} / ${monitors.length}` : 'n/a'}
-              </dd>
+              <dt>Cluster memory</dt>
+              <dd className="mono">{pct(clusterUsage(list, memoryUsed, memoryTotal))}</dd>
             </div>
-          )}
-        </dl>
+            {pihole.configured && (
+              <div>
+                <dt>Ads blocked</dt>
+                <dd className="mono">
+                  {pihole.data ? (pihole.data.blockingEnabled ? pct(pihole.data.percentBlocked) : 'off') : 'n/a'}
+                </dd>
+              </div>
+            )}
+            {home.configured && lightsTotal > 0 && (
+              <div>
+                <dt>Devices on</dt>
+                <dd className="mono">
+                  {lightsOn} / {lightsTotal}
+                </dd>
+              </div>
+            )}
+            {nowPlaying?.media?.title && (
+              <div>
+                <dt>Playing</dt>
+                <dd className="board-playing">{nowPlaying.media.title}</dd>
+              </div>
+            )}
+            {uptime.configured && (
+              <div>
+                <dt>Services up</dt>
+                <dd className="mono">
+                  {uptime.data ? `${monitors.filter((m) => m.status === 'up').length} / ${monitors.length}` : 'n/a'}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
 
-        <section className="attention" aria-labelledby="attention-heading">
-          <h2 id="attention-heading" className="eyebrow">
-            Needs attention
-          </h2>
-          {attention.length === 0 && alerts.length === 0 && !nodes.error && !health.error && (
-            <p className="all-clear">
-              <i className="dot dot-ok" aria-hidden="true" />
-              Nothing right now
-            </p>
-          )}
-          {/* Written out in full here, unlike the "!" elsewhere: on a wall display
-              nobody is going to tap it, so the reason has to be visible. */}
-          {attention.map((node) => (
-            <div key={node.name} className="alert">
-              <b>{node.name}</b> {statusLabel(node).toLowerCase()}
-              <span>
-                {node.statusMessage ?? 'No details from Kubernetes.'}
-                {node.lastHeartbeat && nodes.updatedAt && ` · ${formatAgo(node.lastHeartbeat, nodes.updatedAt)}`}
-              </span>
-            </div>
-          ))}
-          {alerts.map((alert) => (
-            <div key={alert.key} className="alert">
-              <b>{alert.title}</b> {alert.problem}
-              <span>{alert.detail}</span>
-            </div>
-          ))}
-          {health.error && (
-            <div className="alert">
-              <b>API</b> unreachable<span>{health.error}</span>
-            </div>
-          )}
-          {!health.error && nodes.error && nodes.data && (
-            <div className="alert">
-              <b>Node data</b> is stale<span>{nodes.error}</span>
-            </div>
-          )}
-        </section>
+        {/* Alerts only take room when there are some; the all-clear sits by Settings. */}
+        {attentionCount > 0 && (
+          <section className="attention" aria-labelledby="attention-heading">
+            <h2 id="attention-heading" className="eyebrow">
+              Needs attention
+            </h2>
+            {/* Written out in full here, unlike the "!" elsewhere: on a wall display
+                nobody is going to tap it, so the reason has to be visible. */}
+            {attention.map((node) => (
+              <div key={node.name} className="alert">
+                <b>{node.name}</b> {statusLabel(node).toLowerCase()}
+                <span>
+                  {node.statusMessage ?? 'No details from Kubernetes.'}
+                  {node.lastHeartbeat && nodes.updatedAt && ` · ${formatAgo(node.lastHeartbeat, nodes.updatedAt)}`}
+                </span>
+              </div>
+            ))}
+            {alerts.map((alert) => (
+              <div key={alert.key} className="alert">
+                <b>{alert.title}</b> {alert.problem}
+                <span>{alert.detail}</span>
+              </div>
+            ))}
+            {health.error && (
+              <div className="alert">
+                <b>API</b> unreachable<span>{health.error}</span>
+              </div>
+            )}
+            {!health.error && nodes.error && nodes.data && (
+              <div className="alert">
+                <b>Node data</b> is stale<span>{nodes.error}</span>
+              </div>
+            )}
+          </section>
+        )}
 
         {news.data && news.data.items.length > 0 && <BoardNews items={news.data.items} />}
 
-        <a className="board-settings" href="#/settings">
-          <NavIcon page="settings" />
-          Settings
-        </a>
+        <div className="board-foot">
+          <a className="board-settings" href="#/settings">
+            <NavIcon page="settings" />
+            Settings
+          </a>
+          {attentionCount === 0 && !nodes.error && (
+            <p className="all-clear">
+              <i className="dot dot-ok" aria-hidden="true" />
+              <span className="all-clear-long">Nothing needs attention</span>
+              <span className="all-clear-short">All clear</span>
+            </p>
+          )}
+        </div>
       </aside>
 
       {/* On the Music tab the page is exactly one screen tall, and Music Assistant

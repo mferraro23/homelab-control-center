@@ -735,12 +735,15 @@ a.nav-item:hover {
 
 .board {
   display: grid;
-  grid-template-columns: minmax(240px, 22%) 1fr;
+  grid-template-columns: minmax(250px, 23%) 1fr;
+  gap: 16px;
   /* Exactly one screen: the page never scrolls, only the right side does.
      dvh = the visible height, which on tablets excludes the browser's own bars. */
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  padding: 16px;
+  background: var(--page);
 }
 
 /* The summary column is fixed: it never scrolls, so it's always all on screen.
@@ -749,12 +752,21 @@ a.nav-item:hover {
 .board-side {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   min-height: 0;
   overflow: hidden;
-  padding: 24px 20px;
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-board);
   background: var(--bg-sidebar);
-  border-right: 1px solid var(--line);
+}
+
+.board-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .board-side .attention {
@@ -767,8 +779,10 @@ a.nav-item:hover {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font: 300 clamp(40px, 4.6vw, 60px) / 1 var(--mono);
-  letter-spacing: -0.03em;
+  font: 700 clamp(44px, 5vw, 64px) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: var(--text-soft);
 }
 
 .clock-period {
@@ -784,7 +798,10 @@ a.nav-item:hover {
 
 .facts {
   margin: 0;
-  border-top: 1px solid var(--line);
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
 }
 
 .facts > div {
@@ -792,9 +809,18 @@ a.nav-item:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
   font-size: 14px;
+}
+
+.facts > div + div {
+  border-top: 1px dotted var(--line-strong);
+}
+
+.facts dd.mono {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .facts dt {
@@ -810,9 +836,11 @@ a.nav-item:hover {
 }
 
 .alert {
-  margin-bottom: 12px;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--warn);
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--r-inner);
+  background: var(--warn-tint);
   font-size: 14px;
 }
 
@@ -832,8 +860,12 @@ a.nav-item:hover {
 
 .board-settings {
   margin-top: auto;
-  color: var(--faint);
-  font-size: 13px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -846,50 +878,29 @@ a.nav-item:hover {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain; /* a fling at the end doesn't bounce the whole page */
-  padding: 0 36px 32px;
+  padding: 0 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-board);
+  background: var(--bg);
+  box-shadow: var(--board-shadow);
 }
 
-.board-row {
-  display: grid;
-  grid-template-columns: 110px minmax(150px, 190px) 1fr 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 22px 0;
-  border-bottom: 1px solid var(--line);
+/* Nodes tab: design B's node cards, two across so they read from the room. */
+.board-node-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 }
 
-.board-row-head {
-  padding: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
+.board .node-card {
+  gap: 14px;
+  padding: 20px;
 }
 
-.board-node {
-  font-size: 18px;
-  font-weight: 500;
+.board .node-name {
+  font-size: 20px;
 }
 
-.board-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.board-metric-top {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-
-.board-metric-top .text-faint {
-  font-size: 12px;
-}
-
-.board-metric .meter {
-  height: 3px;
+.board .metric-value {
+  font-size: 17px;
 }
 
 /* ============================================================
@@ -967,7 +978,7 @@ a.nav-item:hover {
     grid-template-columns: 72px minmax(0, 1fr);
   }
 
-  .brand-text,
+  .sidebar .brand-text,
   .nav-label,
   .live-label,
   .live-time {
@@ -1004,7 +1015,7 @@ a.nav-item:hover {
   }
 
   /* Icons only, so all six pages fit across a phone. */
-  .brand-text,
+  .sidebar .brand-text,
   .nav-label,
   .live-pill {
     display: none;
@@ -1065,14 +1076,14 @@ a.nav-item:hover {
   .board {
     height: auto;
     overflow: visible;
+    padding: 10px;
+    gap: 10px;
   }
 
   .board-side {
     gap: 20px;
     overflow: visible;
     padding: 20px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
   }
 
   .board-settings {
@@ -1082,20 +1093,6 @@ a.nav-item:hover {
   .board-main {
     overflow: visible;
     padding: 0 16px 20px;
-  }
-
-  .board-row-head {
-    display: none;
-  }
-
-  .board-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-    padding: 16px 0;
-  }
-
-  .board-row .status {
-    justify-self: end;
   }
 }
 
@@ -1809,9 +1806,9 @@ a.nav-item:hover {
   position: sticky;
   top: 0;
   z-index: 5;
-  gap: 0;
-  margin: 0 -36px 16px;
-  padding: 8px 36px 8px 22px;
+  gap: 6px;
+  margin: 0 -24px 20px;
+  padding: 14px 24px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -1819,55 +1816,36 @@ a.nav-item:hover {
 @media (max-width: 760px) {
   .board-main > .board-tabs {
     margin: 0 -16px 14px;
-    padding: 4px 16px 4px 2px;
+    padding: 10px 16px;
   }
 }
 
-/* A slim text bar: "Home | Music | Nodes | …". Each tab is still 40 px tall, so
-   it's easy to hit from arm's length on a wall. The current one is bold with an
-   underline in the accent colour. */
+/* Pill tabs, like the sidebar's pages: the current one sits on a card.
+   Each is 44 px tall, easy to hit from arm's length on a wall. */
 .board-tab {
-  position: relative;
-  height: 40px;
-  padding: 0 14px;
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-inner);
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .board-tab:hover {
   color: var(--text);
 }
 
-/* The "|" between tabs. */
-.board-tab + .board-tab::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 0;
-  width: 1px;
-  background: var(--line-strong);
-}
-
 .board-tab[aria-current='page'] {
   color: var(--text);
-  font-weight: 600;
-}
-
-.board-tab[aria-current='page']::after {
-  content: "";
-  position: absolute;
-  right: 14px;
-  bottom: 4px;
-  left: 14px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--pihole);
+  border-color: var(--line-strong);
+  background: var(--bg-sunken);
 }
 
 .board-tab:focus-visible {
@@ -1927,9 +1905,9 @@ a.nav-item:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
@@ -1993,8 +1971,7 @@ a.nav-item:hover {
 .board-main-fill {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
+  height: auto; /* the board's grid row already fills the screen */
   overflow: hidden;
 }
 

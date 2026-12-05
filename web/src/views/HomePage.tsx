@@ -26,7 +26,8 @@ function HomePage({ health, home, auth }: Props) {
         <div>
           <div className="page-title">
             <span className="page-tag tag-violet">Home Assistant</span>
-            <h1>Home</h1>
+            {/* "Home" next to "Home Assistant" read twice, so the title is for screen readers only. */}
+            <h1 className="sr-only">Home</h1>
           </div>
           <p className="subtitle">
             Lights and plugs by room, live from Home Assistant.{' '}

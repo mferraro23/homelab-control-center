@@ -38,14 +38,4 @@ function PiHolePage({ health, pihole, auth }: Props) {
   )
 }
 
-export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="stat">
-      <dt>{label}</dt>
-      <dd className="stat-value num">{value}</dd>
-      {note && <dd className="stat-note">{note}</dd>}
-    </div>
-  )
-}
-
 export default PiHolePage

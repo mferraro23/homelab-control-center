@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Sidebar, { type Page } from './components/Sidebar'
-import { fromSource, type Polled, useLiveSnapshot } from './live'
+import { type Connection, fromSource, type Polled, useLiveSnapshot } from './live'
 import { useAuth } from './auth'
 import { type NavPage, useSettings } from './settings'
 import { useWakeLock } from './useWakeLock'
@@ -42,10 +42,21 @@ function App() {
   const home = fromSource(snapshot.home, connectionError)
   const wakeLockHeld = useWakeLock(settings.keepAwake)
   const auth = useAuth()
+  // Red counts in the sidebar: nodes that aren't Ready, monitors that are down.
+  const issues = {
+    cluster: nodes.data?.filter((n) => n.status !== 'Ready').length ?? 0,
+    uptime: uptime.data?.monitors.filter((m) => m.status === 'down').length ?? 0,
+  }
 
   if (route === 'settings') {
     return (
-      <AdminShell active="settings" navOrder={settings.navOrder} onReorder={(navOrder) => update({ navOrder })}>
+      <AdminShell
+        active="settings"
+        navOrder={settings.navOrder}
+        onReorder={(navOrder) => update({ navOrder })}
+        connection={connection}
+        issues={issues}
+      >
         <SettingsPage
           settings={settings}
           layoutLockedByUrl={layoutLockedByUrl}
@@ -77,7 +88,13 @@ function App() {
   }
 
   return (
-    <AdminShell active={route} navOrder={settings.navOrder} onReorder={(navOrder) => update({ navOrder })}>
+    <AdminShell
+      active={route}
+      navOrder={settings.navOrder}
+      onReorder={(navOrder) => update({ navOrder })}
+      connection={connection}
+      issues={issues}
+    >
       {route === 'pihole' && <PiHolePage health={health} pihole={pihole} auth={auth} />}
       {route === 'uptime' && (
         <UptimePage
@@ -99,17 +116,26 @@ function AdminShell({
   active,
   navOrder,
   onReorder,
+  connection,
+  issues,
   children,
 }: {
   active: Page
   navOrder: NavPage[]
   onReorder: (order: NavPage[]) => void
+  connection: Connection
+  issues: Partial<Record<NavPage, number>>
   children: React.ReactNode
 }) {
   return (
     <div className="shell">
-      <Sidebar active={active} order={navOrder} onReorder={onReorder} />
-      <main className="content">{children}</main>
+      <Sidebar active={active} order={navOrder} onReorder={onReorder} connection={connection} issues={issues} />
+      <main className="content">
+        {/* The rounded "board" every page sits on (design B). */}
+        <div className="surface" key={active}>
+          {children}
+        </div>
+      </main>
     </div>
   )
 }

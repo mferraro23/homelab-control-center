@@ -595,26 +595,7 @@
   font-size: 13px;
 }
 
-
 /* ---------- Board versions: bigger targets, section colours ---------- */
-
-.pihole-board .pill {
-  padding: 10px 18px;
-  font-size: 15px;
-}
-
-.pihole-board .pill-quiet {
-  padding: 7px 14px;
-  font-size: 14px;
-}
-
-.pihole-board .blocking-title {
-  font-size: 20px;
-}
-
-.pihole-board .pihole-number-value {
-  font-size: 30px;
-}
 
 /* ---------- Uptime tiles ---------- */
 

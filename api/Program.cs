@@ -138,6 +138,7 @@ app.MapHub<DashboardHub>("/api/live");
 app.MapAuthEndpoints();
 app.MapHomeCommands();
 app.MapMediaEndpoints();
+app.MapSunLights();
 app.MapPiHoleCommands();
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {

@@ -8,6 +8,7 @@ import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
+import { SunSchedule } from '../components/SunLights'
 import Automations from '../components/Automations'
 import { SourceMessage } from '../components/SourceStatus'
 import UptimeList from '../components/UptimeList'
@@ -268,6 +269,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
             {home.updatedAt && (
               <div className="board-toolbar">
                 <Automations automations={automations} canControl={canControl} onSignedOut={auth.refresh} />
+                {home.data?.sun && <SunSchedule sun={home.data.sun} clock={clock} />}
               </div>
             )}
             {rooms.length > 0 && <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />}

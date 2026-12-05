@@ -1,9 +1,11 @@
 import { useId, useState } from 'react'
 import { type Auth } from '../auth'
 import { EntityToggle } from '../components/EntityControls'
+import { SunLightsSwitch } from '../components/SunLights'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
+import { formatTime } from '../sun'
 import {
   DEFAULT_ACCENT,
   DEFAULT_NAV_ORDER,
@@ -189,6 +191,8 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
 
         <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
 
+        <SunLightsSettings home={home} auth={auth} clock={settings.clock} />
+
         <DeviceExtras home={home} auth={auth} />
 
         <MusicSettings url={settings.musicAssistantUrl} update={update} />
@@ -355,6 +359,65 @@ function DeviceExtras({ home, auth }: { home: Polled<HomeSummary>; auth: Auth })
             }
           />
         )),
+      )}
+    </section>
+  )
+}
+
+// "Lights follow the sun": turns the Home Assistant automations behind it on or off.
+// For the whole house, not this device: HA keeps the setting.
+function SunLightsSettings({ home, auth, clock }: { home: Polled<HomeSummary>; auth: Auth; clock: '12h' | '24h' }) {
+  const sun = home.data?.sun
+  if (!home.configured || !home.data) return null
+  const canControl = auth.controlsEnabled && auth.signedIn
+  const automations = sun?.automations ?? []
+
+  return (
+    <section className="settings-section">
+      <h2 className="eyebrow">Lights follow the sun</h2>
+      {automations.length === 0 ? (
+        <p className="hint">
+          Not set up: Home Assistant has no automations whose ID starts with <code>automation.sun_</code>. Add them with{' '}
+          <code>docs/sun-lights-guide.md</code>, and they show up here to turn on and off.
+        </p>
+      ) : (
+        <>
+          <Row
+            title="Lights follow the sun"
+            description={
+              <>
+                For the whole house: Home Assistant runs the schedule, and this turns it on or off.
+                {sun?.nextSetting ? (
+                  <> Next sunset {formatTime(sun.nextSetting, clock)}.</>
+                ) : (
+                  <> Add Home Assistant's Sun integration to see sunset times here.</>
+                )}
+                {!canControl && ' Sign in above to change it.'}
+              </>
+            }
+            control={(labelId) =>
+              canControl && sun ? (
+                <SunLightsSwitch sun={sun} labelId={labelId} onSignedOut={auth.refresh} />
+              ) : (
+                <span className="text-faint">{automations.some((a) => a.enabled) ? 'On' : 'Off'}</span>
+              )
+            }
+          />
+          <ul className="sun-list">
+            {automations.map((a) => (
+              <li key={a.entityId}>
+                <span>{a.name}</span>
+                <span className="text-faint">
+                  {!a.enabled
+                    ? 'off'
+                    : a.lastTriggered
+                      ? `last ran ${new Date(a.lastTriggered).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${formatTime(a.lastTriggered, clock)}`
+                      : 'not run yet'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )

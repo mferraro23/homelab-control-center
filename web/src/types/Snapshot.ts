@@ -109,7 +109,16 @@ export type LightCommand = {
   effect?: string
 }
 
-export type HomeSummary = { entities: HomeEntity[] }
+export type HomeSummary = { entities: HomeEntity[]; sun?: SunInfo | null }
+
+// "Lights follow the sun": HA's sun.sun and the automation.sun_* automations.
+export type SunInfo = {
+  aboveHorizon: boolean
+  nextSetting: string | null
+  nextRising: string | null
+  automations: SunAutomation[]
+}
+export type SunAutomation = { entityId: string; name: string; enabled: boolean; lastTriggered: string | null }
 
 // api/Connectors/WeatherConnector.cs: from Home Assistant's weather entity.
 export type WeatherSummary = {

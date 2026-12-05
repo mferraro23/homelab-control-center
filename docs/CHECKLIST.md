@@ -4,11 +4,12 @@ Things only you can do: they need your machines, passwords, purchases or decisio
 
 **How to use it:** tick an item (`[x]`) when it's done, and move it to **Done** with the date. Claude Code adds new items as each phase lands and checks this file at the start of a session. Newest first.
 
-Last updated: Dec 5, 2026 (board weather + tech news in review; then Phase 7).
+Last updated: Dec 5, 2026 (night mode, board layout and sun lights in review; then Phase 7).
 
 ## Now
 
-- [ ] **Weather on the board**: after the weather + news PR is merged, add a weather entity in Home Assistant: Settings → Devices & services → Add integration → **Met.no** (it uses HA's home location; no account). The board picks up `weather.forecast_home` within 10 minutes. Tech news needs nothing.
+- [ ] **Lights follow the sun**: after the PR is merged, add the two "Sun: " automations in Home Assistant (copy-paste YAML, ~5 min), then check Settings → Lights follow the sun. *`docs/sun-lights-guide.md`.*
+- [ ] **Night mode on the wall tablet**: once it's up, Settings → Wall display → Night mode, and set the hours.
 - [ ] **Automations**: after the PR is merged, make a "Good night" script (and any scenes you like) in Home Assistant; they show up under the Automations button on the Home page and the board. *`docs/scenes-guide.md`.*
 - [ ] **Merge the Pi-hole controls PR.** CI and Argo CD deploy it (~5 to 10 min). Then sign in again on the board (every deploy signs everyone out) and try **Pause 5 min → Resume** on the Services tab. *`docs/pihole-controls-guide.md`.*
 - [ ] **Delete the laptop's GHCR push token**: CI pushes images now. Keep the cluster's pull token (`ghcr-pull`). *Phase 5 guide step 4.*
@@ -40,6 +41,7 @@ Last updated: Dec 5, 2026 (board weather + tech news in review; then Phase 7).
 
 ## Done
 
+- [x] **Weather on the board** (Dec 5): Met.no added in Home Assistant; the board shows it.
 - [x] **Phase 6 complete** (Nov 30). Argo CD v3.6.3 at `https://argocd.lan` (Pi-hole record added; admin password changed; initial Secret deleted). Four apps Synced/Healthy. Merging PR #17 deployed `adca365` with no `kubectl`.
 - [x] **Phase 5 complete** (Nov 30). CI on every PR; merges to `master` build and push a SHA-tagged image and commit `newTag`. First CI image `d69625a` deployed and healthy (`dash.lan` 200, all 4 nodes Ready). Package grants the repo Write under Manage Actions access.
 - [x] **Phase 4 complete** (Nov 30). `0.3.3` live on `dash.lan`: Pi-hole, Uptime Kuma, Home Assistant and Music Assistant; SignalR live updates; phone alerts (`/api/cluster/health` → Kuma → ntfy, tested by unplugging rp4); sign-in for controls; Home page by room with switches and light colors/effects; Music page (now playing + embedded Music Assistant at `music.lan`); tablet board tabs; reorderable sidebar.

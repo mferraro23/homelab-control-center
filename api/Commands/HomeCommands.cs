@@ -58,6 +58,45 @@ public static class HomeCommands
         .RequireControls();
     }
 
+    // Settings → "Lights follow the sun": turns the sun automations on or off together.
+    public static void MapSunLights(this WebApplication app)
+    {
+        // POST /api/home/sun-lights  { "enabled": false }
+        app.MapPost("/api/home/sun-lights", async (
+                SunLightsCommand command, HomeAssistantConnector home, SnapshotStore store, DashboardPoller poller,
+                ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+        {
+            if (!home.IsConfigured)
+            {
+                return Results.Problem(title: "Home Assistant isn't set up", statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+            var ids = (store.Get(home.Key)?.Data as HomeSummary)?.Sun?.Automations.Select(a => a.EntityId).ToList() ?? [];
+            if (ids.Count == 0)
+            {
+                return Results.Problem(title: "No sun automations",
+                    detail: "Home Assistant has no automations whose ID starts with automation.sun_. See docs/sun-lights-guide.md.",
+                    statusCode: StatusCodes.Status404NotFound);
+            }
+
+            try
+            {
+                await home.SetSunLightsAsync(command.Enabled, ids, ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or SourceException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Turning sun lights {State} failed", command.Enabled ? "on" : "off");
+                return Results.Problem(title: "Home Assistant didn't do it",
+                    detail: SourceErrors.Describe("Home Assistant", ex, ex is TaskCanceledException, 100),
+                    statusCode: StatusCodes.Status502BadGateway);
+            }
+
+            logger.LogInformation("Sun lights turned {State} from the dashboard", command.Enabled ? "on" : "off");
+            await poller.PollNowAsync(home.Key, ct);
+            return Results.NoContent();
+        })
+        .RequireControls();
+    }
+
     public static void MapMediaEndpoints(this WebApplication app)
     {
         // POST /api/home/entities/media_player.kitchen/media  { "action": "next" }
@@ -133,3 +172,5 @@ public static class HomeCommands
         return Results.NoContent();
     }
 }
+
+public record SunLightsCommand(bool Enabled);

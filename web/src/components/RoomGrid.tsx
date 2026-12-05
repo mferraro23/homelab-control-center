@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { type Device, integrationName, rgbCss, type Room, stateLabel } from '../home'
+import { type Device, integrationName, rgbCss, type Room, type RoomKind, roomGlow, roomKind, stateLabel } from '../home'
 import { EntityToggle } from './EntityControls'
 import { LightPanel } from './LightPanel'
 
@@ -21,6 +21,7 @@ function RoomCard({ room, canControl, onSignedOut }: { room: Room; canControl: b
   return (
     <section className="room-card" aria-labelledby={headingId}>
       <header className="room-head">
+        <RoomIcon room={room} />
         <h2 id={headingId}>{room.name}</h2>
         <span className="num text-faint">
           {room.onCount} of {room.devices.length} on
@@ -84,6 +85,58 @@ function DeviceRow({ device, canControl, onSignedOut }: { device: Device; canCon
       )}
     </li>
   )
+}
+
+// The round room icon: glows in the colour of the room's lights (see .room-icon).
+function RoomIcon({ room }: { room: Room }) {
+  const glow = roomGlow(room)
+  const state = glow ? 'is-on is-lit' : room.onCount > 0 ? 'is-on' : ''
+  return (
+    <span
+      className={`room-icon ${state}`}
+      style={glow ? ({ '--glow': glow } as React.CSSProperties) : undefined}
+      aria-hidden="true"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        {ROOM_PATHS[roomKind(room.name)]}
+      </svg>
+    </span>
+  )
+}
+
+const ROOM_PATHS: Record<RoomKind, React.ReactNode> = {
+  bedroom: (
+    <>
+      <path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7" />
+      <path d="M3 14h18" />
+      <path d="M7 9V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />
+    </>
+  ),
+  living: (
+    <>
+      <path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3" />
+      <path d="M2 11h20v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5z" />
+    </>
+  ),
+  office: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </>
+  ),
+  kitchen: (
+    <>
+      <path d="M6 3v8a2 2 0 0 0 2 2v8" />
+      <path d="M10 3v8M6 7h4" />
+      <path d="M17 21V3c-2 1-3 4-3 8h3" />
+    </>
+  ),
+  other: (
+    <>
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5 9.5V20h14V9.5" />
+    </>
+  ),
 }
 
 function ChevronIcon() {

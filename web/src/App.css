@@ -26,7 +26,6 @@
   --chip-text: #d4d4d8;
   --track: #2a2a30;
   --ok: #278853;
-  --ok-text: #3f8a5e;
   --warn: #f0a04b;
   --warn-text: #f0a04b;
   --warn-tint: rgb(240 160 75 / 14%);
@@ -41,7 +40,9 @@
   --uptime-soft: rgb(125 211 160 / 12%);
   --sage: #b8c690;
   --sage-soft: rgb(184 198 144 / 12%);
-  --chart-total: #3c3c44;
+  --chart-line: #7f8cab;
+  --chart-fill: #2f855a;
+  --chart-peak: #c98181;
   /* Text in the accent colour. On dark, the accent itself reads fine. */
   --pihole-text: var(--pihole);
 }
@@ -54,7 +55,6 @@
   --bg-sidebar: #fafafa;
   --text-soft: #3f3f46;
   --link: #6d5bc4;
-  --ok-text: #1f7a45;
   --board-shadow: 0 12px 0 0 rgb(0 0 0 / 4%);
   --sage: #6b7a3d;
   --sage-soft: rgb(107 122 61 / 10%);
@@ -81,7 +81,9 @@
   --pihole-soft: rgb(116 87 214 / 10%);
   --uptime: #0d9488;
   --uptime-soft: rgb(13 148 136 / 9%);
-  --chart-total: #dcdcdc;
+  --chart-line: #5b6a8f;
+  --chart-fill: #2f855a;
+  --chart-peak: #b65c5c;
   /* On white, a light custom accent (amber, mint) is hard to read as text, so
      Settings supplies a darker shade of it (--pihole-ink). Bars and fills keep
      the bright one. */
@@ -95,7 +97,6 @@
     --bg-sidebar: #fafafa;
     --text-soft: #3f3f46;
     --link: #6d5bc4;
-    --ok-text: #1f7a45;
       --board-shadow: 0 12px 0 0 rgb(0 0 0 / 4%);
     --sage: #6b7a3d;
     --sage-soft: rgb(107 122 61 / 10%);
@@ -122,7 +123,9 @@
     --pihole-soft: rgb(116 87 214 / 10%);
     --uptime: #0d9488;
     --uptime-soft: rgb(13 148 136 / 9%);
-    --chart-total: #dcdcdc;
+    --chart-line: #5b6a8f;
+  --chart-fill: #2f855a;
+  --chart-peak: #b65c5c;
     --pihole-text: var(--pihole-ink, var(--pihole));
   }
 }
@@ -528,36 +531,34 @@ a.nav-item:hover {
   font-size: 12px;
 }
 
-/* "CPU  14%  [=====     ]" with the detail ("0.55 / 4 cores") under the bar. */
+/* "CPU 34%            1.36 / 4 cores" with the bar underneath. */
 .metric {
-  display: grid;
-  grid-template-columns: 56px 44px minmax(0, 1fr);
-  align-items: center;
-  gap: 2px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.metric-name {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.metric-value {
-  font-weight: 500;
-}
-
-.metric-detail {
-  grid-column: 3;
+.metric-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--muted);
   font-size: 12px;
 }
 
-/* ---------- Phase 4 pages: Pi-hole, Uptime, Home ---------- */
-
-.lead {
-  margin: 0 0 24px;
-  font-size: 16px;
-  font-weight: 500;
+.metric-value {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: 600;
 }
+
+.node-divider {
+  margin: 0;
+  border: 0;
+  border-top: 1px dotted var(--line-strong);
+}
+
+/* ---------- Phase 4 pages: Pi-hole, Uptime, Home ---------- */
 
 /* ---------- Meter (shared) ---------- */
 
@@ -573,7 +574,8 @@ a.nav-item:hover {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.4s ease;
+  transform-origin: left;
+  transition: transform 0.4s ease;
 }
 
 .meter > i.warn {
@@ -594,13 +596,35 @@ a.nav-item:hover {
    Settings
    ============================================================ */
 
+/* Two columns of setting cards on a wide screen, one on a phone. */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+
 .settings-section {
-  margin-bottom: 32px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
 }
 
 .settings-section > .eyebrow {
-  padding-bottom: 10px;
+  margin: 0;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
+}
+
+/* Anything in a section that isn't a row (notes, lists) gets the same inset. */
+.settings-section > :not(.eyebrow, .setting) {
+  margin-inline: 16px;
+}
+
+.settings-section > :last-child:not(.setting) {
+  margin-bottom: 14px;
 }
 
 .setting {
@@ -609,8 +633,12 @@ a.nav-item:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px 32px;
-  padding: 18px 0;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--line);
+}
+
+.setting:last-child {
+  border-bottom: 0;
 }
 
 .setting-text {
@@ -1044,8 +1072,11 @@ a.nav-item:hover {
   }
 
   .brand {
-    padding: 0 12px 0 4px;
-    margin: 0;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    margin: 0 4px 0 0;
     border: 0;
   }
 
@@ -1350,23 +1381,25 @@ a.nav-item:hover {
 }
 
 .room-card {
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
 .room-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 16px 10px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
   font-size: 13px;
 }
 
 .room-head h2 {
+  flex: 1;
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .device-list {
@@ -1595,6 +1628,9 @@ a.nav-item:hover {
 /* ---------- Music page: now-playing bar and the embedded Music Assistant ---------- */
 
 .now-playing {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) 220px;
   align-items: center;
@@ -1602,14 +1638,28 @@ a.nav-item:hover {
   margin: 0 0 24px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
+}
+
+/* Design B's soft blue light in the corner. */
+.now-playing::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -30px;
+  bottom: -60px;
+  width: 260px;
+  height: 220px;
+  background: radial-gradient(circle, rgb(58 110 165 / 34%) 0%, transparent 70%);
+  pointer-events: none;
 }
 
 .np-art {
   width: 96px;
   height: 96px;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   object-fit: cover;
 }
 
@@ -1895,32 +1945,6 @@ a.nav-item:hover {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
 }
 
-.board-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px;
-}
-
-.board-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--bg-sunken);
-}
-
-.board-tile-attn {
-  border-color: var(--warn);
-  background: var(--warn-tint);
-}
-
-.board-tile-label {
-  color: var(--muted);
-  font-size: 13px;
-}
-
 /* ---------- Sidebar: drag to reorder ---------- */
 
 .nav-item[draggable='true'] {
@@ -2008,3 +2032,94 @@ a.nav-item:hover {
   margin-bottom: 12px;
 }
 
+/* ============================================================
+   Design B: page tags, room icons
+   ============================================================ */
+
+/* "[Home Assistant] Home": a small tinted tag beside each page title. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.page-tag {
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tag-violet {
+  color: var(--pihole-text);
+  background: var(--pihole-soft);
+}
+
+.tag-mint {
+  color: var(--uptime);
+  background: var(--uptime-soft);
+}
+
+.tag-sage {
+  color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.tag-neutral {
+  color: var(--chip-text);
+  background: var(--chip);
+}
+
+/* The round room icon. It glows in the colour of the room's lights while one is
+   on, sits plain white while only plugs are on, and greys out when all is off. */
+.room-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--track);
+  color: var(--muted);
+  transition: box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.room-icon.is-on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.room-icon.is-lit {
+  box-shadow: 0 0 14px 2px var(--glow);
+}
+
+/* Touch screens: switches at the size phones use for their own (51 × 31), so a
+   thumb can hit them without opening the light panel next to them. */
+@media (pointer: coarse) {
+  .switch:not(.switch-small) {
+    width: 51px;
+    height: 31px;
+  }
+
+  .switch:not(.switch-small)::after {
+    width: 25px;
+    height: 25px;
+  }
+
+  .switch:not(.switch-small):checked::after {
+    transform: translateX(20px);
+  }
+
+  .board .switch {
+    transform: none; /* already full size */
+  }
+
+  .icon-button-quiet {
+    width: 40px;
+    height: 40px;
+  }
+}

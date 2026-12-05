@@ -32,7 +32,10 @@ function MusicPage({ health, home, auth, settings, update }: Props) {
     <>
       <header className="page-head">
         <div>
-          <h1>Music</h1>
+          <div className="page-title">
+            <span className="page-tag tag-violet">Now Playing</span>
+            <h1>Music</h1>
+          </div>
           <p className="subtitle">Music Assistant, live from Home Assistant</p>
         </div>
         <div className="page-meta">

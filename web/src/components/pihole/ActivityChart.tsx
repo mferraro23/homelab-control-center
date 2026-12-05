@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react'
 import { formatCount } from '../../format'
 import { type PiHoleBucket } from '../../types/Snapshot'
 
-// The last 24 hours of DNS traffic, one bar per 10 minutes: the grey part is all
-// queries, the violet part the ones Pi-hole blocked. Bars grow in on first show and
-// glide to new heights as each new minute of data arrives.
+const WIDTH = 560
+
+// The last 24 hours of DNS traffic in 10-minute steps: a line for all queries, a
+// filled area underneath for the ones Pi-hole blocked, and a dot on the busiest
+// moment. Two paths instead of a bar per bucket, so it stays cheap to redraw on
+// every live update. The chart wipes in from the left once when it first appears.
 function ActivityChart({ history, compact = false }: { history: PiHoleBucket[]; compact?: boolean }) {
-  const [grown, setGrown] = useState(false)
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setGrown(true))
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  if (history.length < 2) return null
 
-  if (history.length === 0) return null
-
+  const height = compact ? 90 : 118
   const peak = Math.max(1, ...history.map((b) => b.total))
+  const step = WIDTH / (history.length - 1)
+  const y = (n: number) => (height - 4 - (n / peak) * (height - 12)).toFixed(1)
+  const x = (i: number) => (i * step).toFixed(1)
+  const totalLine = history.map((b, i) => `${i ? 'L' : 'M'}${x(i)},${y(b.total)}`).join('')
+  const blockedLine = history.map((b, i) => `${i ? 'L' : 'M'}${x(i)},${y(b.blocked)}`).join('')
+  const blockedArea = `${blockedLine}L${WIDTH},${height}L0,${height}Z`
+
+  const busiestIndex = history.reduce((best, b, i) => (b.total > history[best].total ? i : best), 0)
+  const busiest = history[busiestIndex]
   const totals = history.reduce((sum, b) => sum + b.total, 0)
   const blocked = history.reduce((sum, b) => sum + b.blocked, 0)
-  const busiest = history.reduce((a, b) => (b.total > a.total ? b : a))
-  const width = history.length * 6
-  const height = compact ? 70 : 110
 
   return (
     <figure className={`activity ${compact ? 'activity-compact' : ''}`}>
@@ -27,41 +30,26 @@ function ActivityChart({ history, compact = false }: { history: PiHoleBucket[]; 
         <span className="eyebrow">Last 24 hours</span>
         <span className="activity-legend">
           <span>
-            <i className="swatch swatch-total" aria-hidden="true" /> queries
+            <i className="key key-total" aria-hidden="true" /> queries
           </span>
           <span>
-            <i className="swatch swatch-blocked" aria-hidden="true" /> blocked
+            <i className="key key-blocked" aria-hidden="true" /> blocked
           </span>
           <span className="text-faint">
-            busiest {time(busiest.time)} · {formatCount(busiest.total)}
+            busiest {time(busiest.time)} · <span className="activity-peak">{formatCount(busiest.total)}</span>
           </span>
         </span>
       </figcaption>
       <svg
         className="activity-chart"
-        viewBox={`0 0 ${width} ${height}`}
+        viewBox={`0 0 ${WIDTH} ${height}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`${formatCount(totals)} queries in the last 24 hours, ${formatCount(blocked)} blocked`}
+        aria-label={`${formatCount(totals)} queries in the last 24 hours, ${formatCount(blocked)} blocked. Busiest at ${time(busiest.time)}.`}
       >
-        {history.map((b, i) => {
-          const total = (b.total / peak) * height
-          const block = (b.blocked / peak) * height
-          const last = i === history.length - 1
-          return (
-            <g
-              key={b.time}
-              className={`activity-bar ${last ? 'is-latest' : ''}`}
-              style={{ transform: `scaleY(${grown ? 1 : 0})`, transitionDelay: grown ? `${Math.min(i * 4, 500)}ms` : '0ms' }}
-            >
-              <title>
-                {time(b.time)}: {formatCount(b.total)} queries, {formatCount(b.blocked)} blocked
-              </title>
-              <rect className="bar-total" x={i * 6 + 0.5} y={height - total} width={5} height={total} rx={1} />
-              <rect className="bar-blocked" x={i * 6 + 0.5} y={height - block} width={5} height={block} rx={1} />
-            </g>
-          )
-        })}
+        <path className="activity-area" d={blockedArea} />
+        <path className="activity-line" d={totalLine} vectorEffect="non-scaling-stroke" />
+        <circle className="activity-dot" cx={x(busiestIndex)} cy={y(busiest.total)} r={4} vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="activity-axis" aria-hidden="true">
         <span>{time(history[0].time)}</span>

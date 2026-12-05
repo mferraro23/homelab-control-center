@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <!-- The sidebar's brand mark (nine dots: a cluster with some nodes busy) on a dark
-       tile, so it reads on light and dark tab bars. One violet dot: the live accent. -->
-  <rect width="32" height="32" rx="8" fill="#1c1c1c"/>
-  <g fill="#f1f1f1">
-    <circle cx="8.5" cy="8.5" r="2.6"/>
-    <circle cx="16" cy="8.5" r="2.6"/>
-    <circle cx="23.5" cy="8.5" r="2.6"/>
-    <circle cx="8.5" cy="16" r="2.6"/>
-    <circle cx="16" cy="16" r="2.6"/>
-    <circle cx="23.5" cy="16" r="2.6" opacity="0.35"/>
-    <circle cx="8.5" cy="23.5" r="2.6" opacity="0.35"/>
-    <circle cx="16" cy="23.5" r="2.6"/>
-  </g>
-  <circle cx="23.5" cy="23.5" r="2.6" fill="#a78bfa"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#101012"/><g fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="18" height="18" rx="4"/><path d="M16 11.5v9M11.5 16h9"/></g><circle cx="25" cy="25" r="4" fill="#a78bfa" stroke="#101012" stroke-width="2"/></svg>

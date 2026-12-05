@@ -24,7 +24,10 @@ function HomePage({ health, home, auth }: Props) {
     <>
       <header className="page-head">
         <div>
-          <h1>Home</h1>
+          <div className="page-title">
+            <span className="page-tag tag-violet">Home Assistant</span>
+            <h1>Home</h1>
+          </div>
           <p className="subtitle">
             Lights and plugs by room, live from Home Assistant.{' '}
             {auth.checked && !auth.controlsEnabled && 'Controls are turned off on the API.'}

@@ -31,113 +31,115 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         </div>
       </header>
 
-      <section className="settings-section">
-        <h2 className="eyebrow">Display</h2>
+      <div className="settings-grid">
+        <section className="settings-section">
+          <h2 className="eyebrow">Display</h2>
 
-        <Row
-          title="Layout"
-          description={
-            <>
-              The admin table for a laptop or phone; the status board for a wall-mounted tablet.
-              {layoutLockedByUrl && (
-                <span className="text-warn"> This page was opened with ?layout= in the address, which overrides this.</span>
-              )}
-            </>
-          }
-          control={(labelId) => (
-            <Segmented
-              labelId={labelId}
-              value={settings.layout}
-              options={[
-                { value: 'admin', label: 'Admin table' },
-                { value: 'board', label: 'Status board' },
-              ]}
-              onChange={(layout) => update({ layout })}
-            />
-          )}
-        >
-          <p className="hint">
-            For a kiosk browser that forgets settings, bookmark:
-            <code className="url">{boardUrl}</code>
-          </p>
-        </Row>
+          <Row
+            title="Layout"
+            description={
+              <>
+                The admin table for a laptop or phone; the status board for a wall-mounted tablet.
+                {layoutLockedByUrl && (
+                  <span className="text-warn"> This page was opened with ?layout= in the address, which overrides this.</span>
+                )}
+              </>
+            }
+            control={(labelId) => (
+              <Segmented
+                labelId={labelId}
+                value={settings.layout}
+                options={[
+                  { value: 'admin', label: 'Admin table' },
+                  { value: 'board', label: 'Status board' },
+                ]}
+                onChange={(layout) => update({ layout })}
+              />
+            )}
+          >
+            <p className="hint">
+              For a kiosk browser that forgets settings, bookmark:
+              <code className="url">{boardUrl}</code>
+            </p>
+          </Row>
 
-        <Row
-          title="Theme"
-          description="System follows your device's light or dark setting."
-          control={(labelId) => (
-            <Segmented
-              labelId={labelId}
-              value={settings.theme}
-              options={[
-                { value: 'dark', label: 'Dark' },
-                { value: 'light', label: 'Light' },
-                { value: 'system', label: 'System' },
-              ]}
-              onChange={(theme) => update({ theme })}
-            />
-          )}
-        />
+          <Row
+            title="Theme"
+            description="System follows your device's light or dark setting."
+            control={(labelId) => (
+              <Segmented
+                labelId={labelId}
+                value={settings.theme}
+                options={[
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'system', label: 'System' },
+                ]}
+                onChange={(theme) => update({ theme })}
+              />
+            )}
+          />
 
-        <Row
-          title="Accent colour"
-          description="Highlights across the dashboard: Pi-hole's blocked bars, the ring, buttons and the tab icon's dot."
-          control={(labelId) => (
-            <AccentPicker labelId={labelId} value={settings.accentColor} onChange={(accentColor) => update({ accentColor })} />
-          )}
-        />
+          <Row
+            title="Accent colour"
+            description="Highlights across the dashboard: page tags, Pi-hole's query count and feed, buttons and the tab icon's dot."
+            control={(labelId) => (
+              <AccentPicker labelId={labelId} value={settings.accentColor} onChange={(accentColor) => update({ accentColor })} />
+            )}
+          />
 
-        <Row
-          title="Clock"
-          description="Shown on the status board."
-          control={(labelId) => (
-            <Segmented
-              labelId={labelId}
-              value={settings.clock}
-              options={[
-                { value: '12h', label: '12-hour' },
-                { value: '24h', label: '24-hour' },
-              ]}
-              onChange={(clock) => update({ clock })}
-            />
-          )}
-        />
-      </section>
+          <Row
+            title="Clock"
+            description="Shown on the status board."
+            control={(labelId) => (
+              <Segmented
+                labelId={labelId}
+                value={settings.clock}
+                options={[
+                  { value: '12h', label: '12-hour' },
+                  { value: '24h', label: '24-hour' },
+                ]}
+                onChange={(clock) => update({ clock })}
+              />
+            )}
+          />
+        </section>
 
-      <section className="settings-section">
-        <h2 className="eyebrow">Wall display</h2>
-        <Row
-          title="Keep screen awake"
-          description={
-            wakeLockSupported
-              ? wakeLockHeld
-                ? 'On: this screen will stay awake while the dashboard is open.'
-                : 'Stops the screen from sleeping while the dashboard is open.'
-              : 'Needs HTTPS. Browsers only allow this on secure pages, so it will work once dash.lan has a certificate (Phase 3 add-on).'
-          }
-          control={(labelId) => (
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              aria-labelledby={labelId}
-              checked={settings.keepAwake && wakeLockSupported}
-              disabled={!wakeLockSupported}
-              onChange={(event) => update({ keepAwake: event.target.checked })}
-            />
-          )}
-        />
-      </section>
+        <section className="settings-section">
+          <h2 className="eyebrow">Wall display</h2>
+          <Row
+            title="Keep screen awake"
+            description={
+              wakeLockSupported
+                ? wakeLockHeld
+                  ? 'On: this screen will stay awake while the dashboard is open.'
+                  : 'Stops the screen from sleeping while the dashboard is open.'
+                : 'Needs HTTPS. Browsers only allow this on secure pages, so it will work once dash.lan has a certificate (Phase 3 add-on).'
+            }
+            control={(labelId) => (
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-labelledby={labelId}
+                checked={settings.keepAwake && wakeLockSupported}
+                disabled={!wakeLockSupported}
+                onChange={(event) => update({ keepAwake: event.target.checked })}
+              />
+            )}
+          />
+        </section>
 
-      <SidebarSettings order={settings.navOrder} update={update} />
+        <SidebarSettings order={settings.navOrder} update={update} />
 
-      <ControlsSettings auth={auth} />
+        <ControlsSettings auth={auth} />
 
-      <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
+        <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
 
-      <DeviceExtras home={home} auth={auth} />
+        <DeviceExtras home={home} auth={auth} />
 
-      <MusicSettings url={settings.musicAssistantUrl} update={update} />
+        <MusicSettings url={settings.musicAssistantUrl} update={update} />
+      </div>
 
       <button type="button" className="button-quiet" onClick={reset}>
         Reset to defaults

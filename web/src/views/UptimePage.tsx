@@ -1,5 +1,5 @@
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
-import UptimeTile from '../components/UptimeTile'
+import UptimeList from '../components/UptimeList'
 import { type Polled } from '../live'
 import { type UptimeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
@@ -11,18 +11,20 @@ type Props = {
   hiddenCount: number
 }
 
-// Uptime Kuma's monitors, read from its status page, as tiles (the same ones as the
-// board): healthy ones stay quiet, a down monitor turns orange and says why.
+// Uptime Kuma's monitors, read from its status page, one row each (the same list as
+// the board): healthy ones stay quiet, a down monitor turns orange and says why.
 function UptimePage({ health, uptime, hiddenCount }: Props) {
   const monitors = uptime.data?.monitors ?? []
   const up = monitors.filter((m) => m.status === 'up').length
-  const severalGroups = new Set(monitors.map((m) => m.group)).size > 1
 
   return (
     <>
       <header className="page-head">
         <div>
-          <h1>Uptime</h1>
+          <div className="page-title">
+            <span className="page-tag tag-mint">Uptime Kuma</span>
+            <h1>Uptime</h1>
+          </div>
           <p className="subtitle">
             Monitors on Uptime Kuma's “{uptime.data?.title ?? 'status'}” page
           </p>
@@ -54,11 +56,7 @@ function UptimePage({ health, uptime, hiddenCount }: Props) {
       )}
 
       {monitors.length > 0 && (
-        <div className="board-tiles uptime-tiles uptime-page-tiles">
-          {monitors.map((monitor) => (
-            <UptimeTile key={monitor.id} monitor={monitor} asOf={uptime.updatedAt} detailed showGroup={severalGroups} />
-          ))}
-        </div>
+        <UptimeList monitors={monitors} asOf={uptime.updatedAt} detailed />
       )}
     </>
   )

@@ -7,7 +7,7 @@ import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
 import Automations from '../components/Automations'
 import { SourceMessage } from '../components/SourceStatus'
-import UptimeTile from '../components/UptimeTile'
+import UptimeList from '../components/UptimeList'
 import {
   clusterUsage,
   cpuTotal,
@@ -284,8 +284,8 @@ function BoardPiHole({ pihole, auth }: { pihole: Polled<PiHoleSummary>; auth: Au
   )
 }
 
-// Uptime tab: every Uptime Kuma monitor as a tile with a response-time sparkline,
-// readable from across the room. A down monitor turns its tile orange and says why.
+// Uptime tab: every Uptime Kuma monitor as a row with its recent checks and
+// response times. A down monitor turns orange and says why.
 // The "N of M up" count and the update time are in the tab bar.
 function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
   const monitors = uptime.data?.monitors ?? []
@@ -296,11 +296,7 @@ function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
       {uptime.data && monitors.length === 0 && (
         <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them in Settings.</p>
       )}
-      <div className="board-tiles uptime-tiles">
-        {monitors.map((monitor) => (
-          <UptimeTile key={monitor.id} monitor={monitor} asOf={uptime.updatedAt} />
-        ))}
-      </div>
+      {monitors.length > 0 && <UptimeList monitors={monitors} asOf={uptime.updatedAt} />}
     </section>
   )
 }

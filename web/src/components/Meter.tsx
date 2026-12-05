@@ -17,7 +17,8 @@ function Meter({ label, percent }: Props) {
       aria-valuenow={percent === null ? undefined : Math.round(percent)}
       aria-valuetext={percent === null ? 'no data' : undefined}
     >
-      {percent !== null && <i className={level} style={{ width: `${percent}%` }} />}
+      {/* Scaled, not resized: the bar glides on the GPU without re-laying-out the page. */}
+      {percent !== null && <i className={level} style={{ transform: `scaleX(${Math.min(100, percent) / 100})` }} />}
     </div>
   )
 }

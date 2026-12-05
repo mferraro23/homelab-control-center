@@ -4,7 +4,15 @@ import { EntityToggle } from '../components/EntityControls'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
-import { DEFAULT_ACCENT, DEFAULT_NAV_ORDER, NAV_LABELS, type NavPage, type Settings, hexColorFrom } from '../settings'
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_NAV_ORDER,
+  NAV_LABELS,
+  type NavPage,
+  type Settings,
+  hexColorFrom,
+  timeFrom,
+} from '../settings'
 import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
@@ -128,6 +136,51 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
               />
             )}
           />
+          <Row
+            title="Night mode"
+            description="On the status board, shows a dim clock on black during these hours, so the tablet doesn't light up the room. Tap the screen to see the board for 2 minutes. The moon button on the board starts night mode right away."
+            control={(labelId) => (
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-labelledby={labelId}
+                checked={settings.nightMode}
+                onChange={(event) => update({ nightMode: event.target.checked })}
+              />
+            )}
+          />
+          {settings.nightMode && (
+            <Row
+              title="Night hours"
+              description="Local time on this device. It can run past midnight."
+              control={(labelId) => (
+                <span className="time-range" role="group" aria-labelledby={labelId}>
+                  <input
+                    type="time"
+                    className="text-input"
+                    aria-label="Night starts"
+                    value={settings.nightStart}
+                    onChange={(event) => {
+                      const nightStart = timeFrom(event.target.value)
+                      if (nightStart) update({ nightStart })
+                    }}
+                  />
+                  <span className="time-range-to">to</span>
+                  <input
+                    type="time"
+                    className="text-input"
+                    aria-label="Night ends"
+                    value={settings.nightEnd}
+                    onChange={(event) => {
+                      const nightEnd = timeFrom(event.target.value)
+                      if (nightEnd) update({ nightEnd })
+                    }}
+                  />
+                </span>
+              )}
+            />
+          )}
         </section>
 
         <SidebarSettings order={settings.navOrder} update={update} />

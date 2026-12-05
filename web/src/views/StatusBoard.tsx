@@ -2,6 +2,7 @@ import { type Auth } from '../auth'
 import BoardNews from '../components/BoardNews'
 import BoardWeather from '../components/BoardWeather'
 import Clock from '../components/Clock'
+import NightScreen from '../components/NightScreen'
 import { BrandMark, NavIcon, type Page } from '../components/Sidebar'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import NowPlaying from '../components/NowPlaying'
@@ -21,6 +22,7 @@ import {
   statusLabel,
 } from '../cluster'
 import { formatAgo } from '../format'
+import { useNightMode } from '../night'
 import { automationsFrom, musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
@@ -86,9 +88,19 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
   // Whose "updated" time the tab bar shows: the source this tab is about.
   const tabSource: Polled<unknown> =
     tab === 'nodes' ? nodes : tab === 'pihole' ? pihole : tab === 'uptime' ? uptime : home
+  const nightMode = useNightMode({ enabled: settings.nightMode, start: settings.nightStart, end: settings.nightEnd })
+  const attentionCount =
+    attention.length + alerts.length + (health.error ? 1 : 0) + (!health.error && nodes.error && nodes.data ? 1 : 0)
+
+  if (nightMode.night) {
+    return (
+      <NightScreen clock={clock} weather={weather.data} attention={attentionCount} onWake={nightMode.wake} />
+    )
+  }
 
   return (
-    <div className="board">
+    // While peeking at night, any touch keeps the board up a little longer.
+    <div className="board" onPointerDown={nightMode.peeking ? nightMode.wake : undefined}>
       <aside className="board-side">
         <div className="board-brand">
           <BrandMark />
@@ -227,6 +239,15 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
             )}
             <BoardUpdated source={tabSource} />
           </span>
+          <button
+            type="button"
+            className="board-tab board-night-button"
+            onClick={nightMode.sleepNow}
+            aria-label="Night mode now"
+            title="Night mode now (tap the screen to end it)"
+          >
+            <MoonIcon />
+          </button>
         </nav>
 
         {tab === 'home' && (
@@ -324,6 +345,23 @@ function BoardUpdated({ source }: { source: Polled<unknown> }) {
     <span className={`mono ${source.error ? 'text-warn' : 'text-faint'}`}>
       {source.error ? 'stale since' : 'updated'} {source.updatedAt.toLocaleTimeString()}
     </span>
+  )
+}
+
+function MoonIcon() {
+  return (
+    <svg
+      className="nav-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+    </svg>
   )
 }
 

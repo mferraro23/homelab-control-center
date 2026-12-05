@@ -21,6 +21,11 @@ export type Settings = {
   // The highlight colour (page tags, Pi-hole's query count and feed, buttons, the tab icon's dot),
   // as "#rrggbb". null: the built-in violet, which has its own light and dark shades.
   accentColor: string | null
+  // Night mode (board only): between nightStart and nightEnd ("HH:MM", local time)
+  // the board shows a dim clock on black instead of everything. Tap to peek.
+  nightMode: boolean
+  nightStart: string
+  nightEnd: string
 }
 
 export type BoardTab = 'home' | 'music' | 'nodes' | 'pihole' | 'uptime'
@@ -58,6 +63,9 @@ export const DEFAULT_SETTINGS: Settings = {
   boardTab: 'home',
   navOrder: DEFAULT_NAV_ORDER,
   accentColor: null,
+  nightMode: false,
+  nightStart: '22:00',
+  nightEnd: '07:00',
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -99,6 +107,9 @@ function load(): Settings {
     boardTab: boardTabFrom(saved.boardTab),
     navOrder: navOrderFrom(saved.navOrder),
     accentColor: hexColorFrom(saved.accentColor),
+    nightMode: saved.nightMode === true,
+    nightStart: timeFrom(saved.nightStart) ?? DEFAULT_SETTINGS.nightStart,
+    nightEnd: timeFrom(saved.nightEnd) ?? DEFAULT_SETTINGS.nightEnd,
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)
@@ -155,6 +166,11 @@ function boardTabFrom(saved: unknown): BoardTab {
   return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
     ? (saved as BoardTab)
     : DEFAULT_SETTINGS.boardTab
+}
+
+// "07:00" and "22:30" pass; anything else (including "7:00") is null.
+export function timeFrom(value: unknown): string | null {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null
 }
 
 // "#A78BFA" -> "#a78bfa"; anything that isn't a 6-digit hex colour -> null (the default).

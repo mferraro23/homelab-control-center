@@ -2273,3 +2273,107 @@ a.nav-item:hover {
     height: 40px;
   }
 }
+
+/* ============================================================
+   Night mode (board): a dim clock on black. See src/night.ts.
+   ============================================================ */
+
+/* The moon button at the right end of the tab bar: same height as the tabs. */
+.board-night-button {
+  margin-left: 4px;
+  padding: 0 10px;
+}
+
+/* The whole screen is one button: a tap anywhere wakes the board. Everything is
+   dim grey on pure black; the theme's colours are swapped for dimmer ones here. */
+.night {
+  --text: #85858d;
+  --text-soft: #75757d;
+  --muted: #5c5c64;
+  --faint: #35353b;
+  --accent: #6e6e78;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: #000;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.night:focus-visible {
+  outline: none;
+}
+
+.night-block {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  transition: transform 2s ease;
+}
+
+.night .clock-time {
+  font-size: clamp(88px, 13vw, 200px);
+  font-weight: 200;
+}
+
+.night .clock-period {
+  font-size: clamp(18px, 2vw, 28px);
+}
+
+.night .clock-date {
+  font-size: clamp(16px, 1.6vw, 22px);
+}
+
+.night .board-weather-temp {
+  font-size: 36px;
+}
+
+.night-attention {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.night-attention .dot-warn {
+  opacity: 0.6;
+}
+
+.night-hint {
+  position: absolute;
+  bottom: 22px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-block {
+    transition: none;
+  }
+}
+
+/* Settings → Night hours: "22:00 to 07:00". */
+.time-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-range .text-input {
+  flex: none;
+  width: auto;
+  color-scheme: dark light; /* the browser's clock picker follows the theme */
+}
+
+.time-range-to {
+  color: var(--muted);
+}

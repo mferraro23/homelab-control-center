@@ -30,6 +30,11 @@ public class HomeAssistantOptions
     // scene and script fill the dashboard's Automations popup ("Good night", "Movie time"):
     // a scene sets lights to saved states, a script runs steps (turn off, pause music...).
     public string[] Domains { get; set; } = ["light", "switch", "fan", "input_boolean", "media_player", "scene", "script"];
+
+    // The weather entity the board's left column shows (see WeatherConnector). Empty:
+    // the first weather.* entity HA has, usually "weather.forecast_home" (Met.no,
+    // which HA sets up for the home location during onboarding).
+    public string? WeatherEntity { get; set; }
 }
 
 public record HomeEntity(

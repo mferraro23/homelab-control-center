@@ -111,9 +111,36 @@ export type LightCommand = {
 
 export type HomeSummary = { entities: HomeEntity[] }
 
+// api/Connectors/WeatherConnector.cs: from Home Assistant's weather entity.
+export type WeatherSummary = {
+  entityId: string
+  condition: string // HA's: "sunny", "partlycloudy", "rainy", "clear-night"...
+  temperature: number | null
+  temperatureUnit: string | null // "°F" or "°C"
+  apparentTemperature: number | null // feels like
+  humidity: number | null
+  windSpeed: number | null
+  windSpeedUnit: string | null
+  days: WeatherDay[] // today first; empty if HA gave no forecast
+}
+
+export type WeatherDay = {
+  date: string
+  condition: string | null
+  high: number | null
+  low: number | null
+  precipitationChance: number | null
+}
+
+// api/Connectors/NewsConnector.cs: tech and AI headlines from RSS feeds.
+export type NewsSummary = { items: NewsItem[]; failedFeeds: string[] }
+export type NewsItem = { title: string; url: string; source: string; published: string }
+
 export type Snapshot = {
   cluster?: SourceState<NodeSummary[]>
   pihole?: SourceState<PiHoleSummary>
   uptime?: SourceState<UptimeSummary>
   home?: SourceState<HomeSummary>
+  weather?: SourceState<WeatherSummary>
+  news?: SourceState<NewsSummary>
 }

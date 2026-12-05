@@ -53,7 +53,7 @@ function ClusterPage({ health, nodes }: Props) {
 
 // One node as a card: name and roles, status, CPU and memory. A healthy node stays
 // quiet; one with a problem turns orange and says why, written out (no hover needed).
-function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
+export function NodeCard({ node, asOf }: { node: NodeSummary; asOf: Date }) {
   const healthy = node.status === 'Ready'
   return (
     <article className={`node-card ${healthy ? '' : 'node-card-attn'}`} aria-label={node.name}>

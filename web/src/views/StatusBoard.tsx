@@ -1,8 +1,7 @@
 import { type Auth } from '../auth'
 import Clock from '../components/Clock'
-import IssueIcon from '../components/IssueIcon'
+import { BrandMark } from '../components/Sidebar'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
-import Meter from '../components/Meter'
 import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
 import RoomGrid from '../components/RoomGrid'
@@ -19,14 +18,14 @@ import {
   readyCount,
   statusLabel,
 } from '../cluster'
-import { formatAgo, formatCores, percentOf } from '../format'
+import { formatAgo } from '../format'
 import { automationsFrom, musicPlayers, pickPlayer, roomsFrom } from '../home'
 import { type BoardTab, type Settings } from '../settings'
 import { type NodeSummary } from '../types/NodeSummary'
 import { type Polled } from '../live'
 import { serviceAlerts } from '../services'
 import { type HomeSummary, type PiHoleSummary, type UptimeSummary } from '../types/Snapshot'
-import { ApiState, NodesState } from './ClusterPage'
+import { ApiState, NodeCard, NodesState } from './ClusterPage'
 import { type Health } from './types'
 
 type Props = {
@@ -48,8 +47,6 @@ const TABS: { tab: BoardTab; label: string }[] = [
   { tab: 'uptime', label: 'Uptime' },
 ]
 
-const GIB = 1024 ** 3
-const gib = (bytes: number) => (bytes / GIB).toFixed(1)
 const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed(1)}%`)
 
 // Layout C: for a wall-mounted tablet. The left column is readable from across
@@ -82,7 +79,13 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
   return (
     <div className="board">
       <aside className="board-side">
-        <div className="eyebrow">Homelab Control Center</div>
+        <div className="board-brand">
+          <BrandMark />
+          <span className="brand-text">
+            <span className="brand-name">Homelab Control</span>
+            <span className="brand-host">{window.location.hostname}</span>
+          </span>
+        </div>
         <Clock format={clock} />
 
         <dl className="facts">
@@ -250,16 +253,10 @@ function StatusBoard({ health, nodes, pihole, uptime, home, auth, settings, upda
         <>
         <NodesState nodes={nodes} />
 
-        {list.length > 0 && (
-          <div className="board-rows" role="table" aria-label="Nodes">
-            <div className="board-row board-row-head" role="row">
-              <span role="columnheader">Node</span>
-              <span role="columnheader">Status</span>
-              <span role="columnheader">CPU</span>
-              <span role="columnheader">Memory</span>
-            </div>
+        {list.length > 0 && nodes.updatedAt && (
+          <div className="node-cards board-node-cards">
             {list.map((node) => (
-              <BoardRow key={node.name} node={node} asOf={nodes.updatedAt} />
+              <NodeCard key={node.name} node={node} asOf={nodes.updatedAt!} />
             ))}
           </div>
         )}
@@ -314,62 +311,6 @@ function BoardUpdated({ source }: { source: Polled<unknown> }) {
   return (
     <span className={`mono ${source.error ? 'text-warn' : 'text-faint'}`}>
       {source.error ? 'stale since' : 'updated'} {source.updatedAt.toLocaleTimeString()}
-    </span>
-  )
-}
-
-function BoardRow({ node, asOf }: { node: NodeSummary; asOf: Date | null }) {
-  const healthy = node.status === 'Ready'
-  const cpu = percentOf(node.cpuUsedCores, node.cpuCores)
-  const memory = percentOf(node.memoryUsedBytes, node.memoryBytes)
-
-  return (
-    <div className="board-row" role="row">
-      <span className="board-node mono" role="cell">
-        {node.name}
-      </span>
-      <span className={`status ${healthy ? '' : 'text-warn'}`} role="cell">
-        <i className={`dot ${healthy ? 'dot-ok' : 'dot-warn'}`} aria-hidden="true" />
-        {statusLabel(node)}
-        {node.statusMessage && (
-          <IssueIcon
-            label={`Why ${node.name} is ${statusLabel(node).toLowerCase()}`}
-            message={
-              node.statusMessage +
-              (node.lastHeartbeat && asOf ? ` Last heartbeat ${formatAgo(node.lastHeartbeat, asOf)}.` : '')
-            }
-          />
-        )}
-      </span>
-      <BoardMetric
-        label={`${node.name} CPU`}
-        percent={cpu}
-        detail={node.cpuUsedCores === null ? null : `${formatCores(node.cpuUsedCores)}/${formatCores(node.cpuCores)}`}
-      />
-      <BoardMetric
-        label={`${node.name} memory`}
-        percent={memory}
-        detail={node.memoryUsedBytes === null ? null : `${gib(node.memoryUsedBytes)}/${gib(node.memoryBytes)}G`}
-      />
-    </div>
-  )
-}
-
-function BoardMetric({ label, percent, detail }: { label: string; percent: number | null; detail: string | null }) {
-  if (percent === null) {
-    return (
-      <span className="board-metric mono text-faint" role="cell">
-        n/a
-      </span>
-    )
-  }
-  return (
-    <span className="board-metric" role="cell">
-      <span className="board-metric-top mono">
-        <span>{Math.round(percent)}%</span>
-        <span className="text-faint">{detail}</span>
-      </span>
-      <Meter label={label} percent={percent} />
     </span>
   )
 }

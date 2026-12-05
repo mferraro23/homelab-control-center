@@ -7,31 +7,41 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1c1c1c;
-  --bg-sunken: #171717;
-  --bg-raised: #262626; /* popovers, hovered and selected items */
-  --line: #2e2e2e;
-  --line-strong: #3a3a3a;
-  --text: #f1f1f1;
-  --muted: #9c9c9c;
-  --faint: #6b6b6b;
-  --accent: #4f7df0;
-  --chip: #333333;
-  --chip-text: #cfcfcf;
-  --track: #2c2c2c;
-  --ok: #3ecf6e;
+  /* Design B (Juice): near-black grounds in three steps — page, the rounded
+     board every page sits on, and the cards on the board. */
+  --page: #09090b;
+  --bg-sidebar: #0c0c0e;
+  --bg: #101012; /* the board */
+  --bg-sunken: #1b1b1f; /* cards and panels on the board */
+  --bg-raised: #222228; /* popovers, hovered and selected items */
+  --line: #242429;
+  --line-strong: #3c3c44;
+  --text: #f4f4f5;
+  --text-soft: #d4d4d8;
+  --muted: #8e8e93;
+  --faint: #68686f;
+  --accent: #a78bfa;
+  --link: #8b7cc8;
+  --chip: #222228;
+  --chip-text: #d4d4d8;
+  --track: #2a2a30;
+  --ok: #278853;
+  --ok-text: #3f8a5e;
   --warn: #f0a04b;
   --warn-text: #f0a04b;
-  --warn-tint: rgb(240 160 75 / 10%);
-  --warn-on: #1c1c1c; /* the "!" on an orange circle */
-  --bad: #f26d6d;
-  --popover-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  --warn-tint: rgb(240 160 75 / 14%);
+  --warn-on: #101012; /* the "!" on an orange circle */
+  --bad: #dc6666;
+  --popover-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+  --board-shadow: 0 12px 0 0 rgb(60 60 68 / 14%);
   /* One accent per section, so a wall of tiles reads at a glance. */
   --pihole: #a78bfa;
   --pihole-soft: rgb(167 139 250 / 14%);
-  --uptime: #2dd4bf;
-  --uptime-soft: rgb(45 212 191 / 12%);
-  --chart-total: #3a3a3a;
+  --uptime: #7dd3a0;
+  --uptime-soft: rgb(125 211 160 / 12%);
+  --sage: #b8c690;
+  --sage-soft: rgb(184 198 144 / 12%);
+  --chart-total: #3c3c44;
   /* Text in the accent colour. On dark, the accent itself reads fine. */
   --pihole-text: var(--pihole);
 }
@@ -40,6 +50,14 @@
    plain CSS has no way to share one block between a selector and a media query. */
 [data-theme='light'] {
   color-scheme: light;
+  --page: #f4f4f5;
+  --bg-sidebar: #fafafa;
+  --text-soft: #3f3f46;
+  --link: #6d5bc4;
+  --ok-text: #1f7a45;
+  --board-shadow: 0 12px 0 0 rgb(0 0 0 / 4%);
+  --sage: #6b7a3d;
+  --sage-soft: rgb(107 122 61 / 10%);
   --bg: #ffffff;
   --bg-sunken: #f7f7f7;
   --bg-raised: #ededed;
@@ -73,6 +91,14 @@
 @media (prefers-color-scheme: light) {
   [data-theme='system'] {
     color-scheme: light;
+    --page: #f4f4f5;
+    --bg-sidebar: #fafafa;
+    --text-soft: #3f3f46;
+    --link: #6d5bc4;
+    --ok-text: #1f7a45;
+      --board-shadow: 0 12px 0 0 rgb(0 0 0 / 4%);
+    --sage: #6b7a3d;
+    --sage-soft: rgb(107 122 61 / 10%);
     --bg: #ffffff;
     --bg-sunken: #f7f7f7;
     --bg-raised: #ededed;
@@ -102,7 +128,11 @@
 }
 
 :root {
-  --sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --sans: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --r-board: 24px;
+  --r-card: 16px;
+  --r-inner: 10px;
+  --r-pill: 8px;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
@@ -120,9 +150,9 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
-  font: 15px/1.5 var(--sans);
+  font: 14px/1.45 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -166,9 +196,7 @@ code.url {
 /* Small uppercase label, like the table headers. */
 .eyebrow {
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -191,11 +219,13 @@ code.url {
 
 .chip {
   display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
   background: var(--chip);
   color: var(--chip-text);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .empty {
@@ -212,7 +242,7 @@ code.url {
 
 .shell {
   display: grid;
-  grid-template-columns: 224px 1fr;
+  grid-template-columns: 224px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -222,79 +252,183 @@ code.url {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 20px 12px;
-  background: var(--bg-sunken);
+  padding: 20px 14px;
+  background: var(--bg-sidebar);
   border-right: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px 20px;
-  margin-bottom: 12px;
+  gap: 9px;
+  padding: 4px 8px 18px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
-  font-weight: 600;
   text-decoration: none;
+}
+
+.brand-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.brand-host {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--link);
 }
 
 .nav-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 10px;
-  border-radius: 6px;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.nav-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 a.nav-item:hover {
   color: var(--text);
-  background: var(--bg-raised);
+  background: color-mix(in srgb, var(--bg-sunken) 65%, transparent);
 }
 
 .nav-item[aria-current='page'] {
   color: var(--text);
-  background: var(--bg-raised);
-  box-shadow: inset 2px 0 0 var(--text);
+  background: var(--bg-sunken);
+  border-color: var(--line);
+}
+
+.nav-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn-tint);
+  color: var(--warn-text);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .nav-settings {
-  margin-top: auto; /* pinned to the bottom of the sidebar */
+  margin-top: auto; /* pinned to the bottom of the sidebar, above the live pill */
+}
+
+.live-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pulse-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.live-pill.is-down .pulse-dot {
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+
+.live-time {
+  margin-left: auto;
+  color: var(--text-soft);
+  font-weight: 500;
 }
 
 .content {
   min-width: 0;
-  max-width: 1120px;
-  padding: 36px 40px 64px;
+  width: 100%;
+  max-width: 1320px;
+  padding: 20px 24px 28px;
+}
+
+/* The rounded board every admin page sits on. */
+.surface {
+  min-height: calc(100vh - 48px);
+  padding: 24px 26px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-board);
+  background: var(--bg);
+  box-shadow: var(--board-shadow);
+  animation: surface-rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes surface-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface {
+    animation: none;
+  }
 }
 
 .page-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
 }
 
 .page-head h1 {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.9px;
+  color: var(--text-soft);
 }
 
 .subtitle {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .page-meta {
@@ -323,23 +457,47 @@ a.nav-item:hover {
 
 .node-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
 }
 
 .node-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
+  transition: border-color 160ms ease;
+  animation: card-fade 320ms ease both;
 }
 
-.node-card-attn {
+.node-card:nth-child(2) { animation-delay: 60ms; }
+.node-card:nth-child(3) { animation-delay: 120ms; }
+.node-card:nth-child(4) { animation-delay: 180ms; }
+
+@keyframes card-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-card {
+    animation: none;
+  }
+}
+
+.node-card:hover {
+  border-color: #52525b;
+}
+
+.node-card-attn,
+.node-card-attn:hover {
   border-color: var(--warn);
-  background: var(--warn-tint);
+  background: color-mix(in srgb, var(--warn) 6%, var(--bg-sunken));
 }
 
 .node-card-head {
@@ -359,7 +517,8 @@ a.nav-item:hover {
 }
 
 .node-name {
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   margin-right: 4px;
 }
 
@@ -394,59 +553,10 @@ a.nav-item:hover {
 
 /* ---------- Phase 4 pages: Pi-hole, Uptime, Home ---------- */
 
-.entity-group + .entity-group {
-  margin-top: 32px;
-}
-
-.entity-group .eyebrow {
-  margin: 0 0 4px;
-}
-
 .lead {
   margin: 0 0 24px;
   font-size: 16px;
   font-weight: 500;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 1px;
-  margin: 0 0 24px;
-  background: var(--line); /* the 1px gaps become dividers */
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 20px;
-  background: var(--bg);
-}
-
-.stat dt {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.stat dd {
-  margin: 0;
-}
-
-.stat-value {
-  font-size: 28px;
-  font-weight: 500;
-}
-
-.stat-note {
-  font-size: 13px;
-  color: var(--muted);
 }
 
 /* ---------- Meter (shared) ---------- */
@@ -625,12 +735,15 @@ a.nav-item:hover {
 
 .board {
   display: grid;
-  grid-template-columns: minmax(240px, 22%) 1fr;
+  grid-template-columns: minmax(250px, 23%) 1fr;
+  gap: 16px;
   /* Exactly one screen: the page never scrolls, only the right side does.
      dvh = the visible height, which on tablets excludes the browser's own bars. */
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  padding: 16px;
+  background: var(--page);
 }
 
 /* The summary column is fixed: it never scrolls, so it's always all on screen.
@@ -639,12 +752,21 @@ a.nav-item:hover {
 .board-side {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   min-height: 0;
   overflow: hidden;
-  padding: 24px 20px;
-  background: var(--bg-sunken);
-  border-right: 1px solid var(--line);
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-board);
+  background: var(--bg-sidebar);
+}
+
+.board-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .board-side .attention {
@@ -657,8 +779,10 @@ a.nav-item:hover {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font: 300 clamp(40px, 4.6vw, 60px) / 1 var(--mono);
-  letter-spacing: -0.03em;
+  font: 700 clamp(44px, 5vw, 64px) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: var(--text-soft);
 }
 
 .clock-period {
@@ -674,7 +798,10 @@ a.nav-item:hover {
 
 .facts {
   margin: 0;
-  border-top: 1px solid var(--line);
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
 }
 
 .facts > div {
@@ -682,9 +809,18 @@ a.nav-item:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
   font-size: 14px;
+}
+
+.facts > div + div {
+  border-top: 1px dotted var(--line-strong);
+}
+
+.facts dd.mono {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .facts dt {
@@ -700,9 +836,11 @@ a.nav-item:hover {
 }
 
 .alert {
-  margin-bottom: 12px;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--warn);
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--r-inner);
+  background: var(--warn-tint);
   font-size: 14px;
 }
 
@@ -722,8 +860,12 @@ a.nav-item:hover {
 
 .board-settings {
   margin-top: auto;
-  color: var(--faint);
-  font-size: 13px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -736,64 +878,29 @@ a.nav-item:hover {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain; /* a fling at the end doesn't bounce the whole page */
-  padding: 0 36px 32px;
+  padding: 0 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-board);
+  background: var(--bg);
+  box-shadow: var(--board-shadow);
 }
 
-.board-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
-  font-size: 13px;
+/* Nodes tab: design B's node cards, two across so they read from the room. */
+.board-node-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 }
 
-.board-head h1 {
+.board .node-card {
+  gap: 14px;
+  padding: 20px;
+}
+
+.board .node-name {
   font-size: 20px;
-  font-weight: 600;
 }
 
-.board-row {
-  display: grid;
-  grid-template-columns: 110px minmax(150px, 190px) 1fr 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 22px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.board-row-head {
-  padding: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.board-node {
-  font-size: 18px;
-  font-weight: 500;
-}
-
-.board-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.board-metric-top {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-
-.board-metric-top .text-faint {
-  font-size: 12px;
-}
-
-.board-metric .meter {
-  height: 3px;
+.board .metric-value {
+  font-size: 17px;
 }
 
 /* ============================================================
@@ -865,14 +972,68 @@ a.nav-item:hover {
    Phones and narrow windows
    ============================================================ */
 
+/* Tablets and small laptops: the sidebar shrinks to an icon rail. */
+@media (max-width: 1120px) and (min-width: 761px) {
+  .shell {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .sidebar .brand-text,
+  .nav-label,
+  .live-label,
+  .live-time {
+    display: none;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 4px 0 14px;
+  }
+
+  .nav-item {
+    position: relative;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    padding: 0 5px;
+  }
+
+  .live-pill {
+    justify-content: center;
+  }
+}
+
 @media (max-width: 760px) {
   /* Admin: the sidebar becomes a top bar. */
   .shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Icons only, so all six pages fit across a phone. */
+  .sidebar .brand-text,
+  .nav-label,
+  .live-pill {
+    display: none;
+  }
+
+  .nav-item {
+    padding: 8px 10px;
+  }
+
+  .surface {
+    min-height: 0;
+    padding: 18px 16px 24px;
+    border-radius: 18px;
   }
 
   .sidebar {
     position: static;
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     gap: 4px;
@@ -902,7 +1063,7 @@ a.nav-item:hover {
   }
 
   .content {
-    padding: 24px 16px 48px;
+    padding: 12px 10px 32px;
   }
 
   /* Board: summary on top, nodes underneath. */
@@ -915,14 +1076,14 @@ a.nav-item:hover {
   .board {
     height: auto;
     overflow: visible;
+    padding: 10px;
+    gap: 10px;
   }
 
   .board-side {
     gap: 20px;
     overflow: visible;
     padding: 20px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
   }
 
   .board-settings {
@@ -932,21 +1093,6 @@ a.nav-item:hover {
   .board-main {
     overflow: visible;
     padding: 0 16px 20px;
-  }
-
-
-  .board-row-head {
-    display: none;
-  }
-
-  .board-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-    padding: 16px 0;
-  }
-
-  .board-row .status {
-    justify-self: end;
   }
 }
 
@@ -1009,11 +1155,6 @@ a.nav-item:hover {
   cursor: default;
 }
 
-.cell-control {
-  width: 1%; /* as narrow as its switch */
-  text-align: right;
-}
-
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -1024,7 +1165,6 @@ a.nav-item:hover {
   opacity: 0.6;
   cursor: progress;
 }
-
 
 /* ---------- Automations: one button, a popup listing HA scenes and scripts ---------- */
 
@@ -1291,40 +1431,6 @@ a.nav-item:hover {
 
 /* ---------- Music page ---------- */
 
-.player-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-}
-
-.player {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-sunken);
-}
-
-.player-playing {
-  border-color: var(--accent);
-}
-
-.player-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.player-now {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -1485,7 +1591,6 @@ a.nav-item:hover {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-
 
 /* ---------- Music page: now-playing bar and the embedded Music Assistant ---------- */
 
@@ -1684,7 +1789,6 @@ a.nav-item:hover {
   }
 }
 
-
 /* ---------- Status board tabs (wall tablet) ---------- */
 
 .board-tabs {
@@ -1702,9 +1806,9 @@ a.nav-item:hover {
   position: sticky;
   top: 0;
   z-index: 5;
-  gap: 0;
-  margin: 0 -36px 16px;
-  padding: 8px 36px 8px 22px;
+  gap: 6px;
+  margin: 0 -24px 20px;
+  padding: 14px 24px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -1712,55 +1816,36 @@ a.nav-item:hover {
 @media (max-width: 760px) {
   .board-main > .board-tabs {
     margin: 0 -16px 14px;
-    padding: 4px 16px 4px 2px;
+    padding: 10px 16px;
   }
 }
 
-/* A slim text bar: "Home | Music | Nodes | …". Each tab is still 40 px tall, so
-   it's easy to hit from arm's length on a wall. The current one is bold with an
-   underline in the accent colour. */
+/* Pill tabs, like the sidebar's pages: the current one sits on a card.
+   Each is 44 px tall, easy to hit from arm's length on a wall. */
 .board-tab {
-  position: relative;
-  height: 40px;
-  padding: 0 14px;
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-inner);
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .board-tab:hover {
   color: var(--text);
 }
 
-/* The "|" between tabs. */
-.board-tab + .board-tab::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 0;
-  width: 1px;
-  background: var(--line-strong);
-}
-
 .board-tab[aria-current='page'] {
   color: var(--text);
-  font-weight: 600;
-}
-
-.board-tab[aria-current='page']::after {
-  content: "";
-  position: absolute;
-  right: 14px;
-  bottom: 4px;
-  left: 14px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--pihole);
+  border-color: var(--line-strong);
+  background: var(--bg-sunken);
 }
 
 .board-tab:focus-visible {
@@ -1810,14 +1895,6 @@ a.nav-item:hover {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
 }
 
-.board-section + .board-section {
-  margin-top: 28px;
-}
-
-.board-section .eyebrow {
-  margin: 0 0 10px;
-}
-
 .board-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -1828,9 +1905,9 @@ a.nav-item:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--bg-sunken);
 }
 
@@ -1843,12 +1920,6 @@ a.nav-item:hover {
   color: var(--muted);
   font-size: 13px;
 }
-
-.board-tile-value {
-  font-size: 22px;
-  font-weight: 500;
-}
-
 
 /* ---------- Sidebar: drag to reorder ---------- */
 
@@ -1894,15 +1965,13 @@ a.nav-item:hover {
   cursor: default;
 }
 
-
 /* Board Music tab: one screen tall. The tabs and the now-playing bar take what they
    need; Music Assistant gets the rest (flex: 1), however tall the tablet is.
    dvh = the visible height, which on tablets excludes the browser's own bars. */
 .board-main-fill {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
+  height: auto; /* the board's grid row already fills the screen */
   overflow: hidden;
 }
 
@@ -1938,5 +2007,4 @@ a.nav-item:hover {
 .board-main-fill .board-tabs {
   margin-bottom: 12px;
 }
-
 

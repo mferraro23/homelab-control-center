@@ -2511,3 +2511,100 @@ a.nav-item:hover {
 .time-range-to {
   color: var(--muted);
 }
+
+/* ============================================================
+   Settings groups, folded sections, and page settings
+   ============================================================ */
+
+/* "This device" / "Account" on the Settings page. */
+.settings-group {
+  margin: 8px 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-group-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* A settings card that folds: its header is the <summary>. */
+.settings-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-fold > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.settings-fold[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.settings-fold:not([open]) > summary {
+  border-bottom: 0;
+}
+
+/* Button version of the Uptime page's "N hidden" chip. */
+button.hidden-note {
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* A page's own settings, folded at the bottom of the page. */
+.page-settings {
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.page-settings > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.page-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.page-settings > summary:hover,
+.page-settings[open] > summary {
+  color: var(--text);
+}
+
+.page-settings > summary .nav-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.page-settings-body {
+  margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-fold > summary::after {
+    transition: none;
+  }
+}

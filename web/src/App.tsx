@@ -39,7 +39,7 @@ function App() {
   const nodes = fromSource(snapshot.cluster, connectionError)
   const pihole = fromSource(snapshot.pihole, connectionError)
   const allUptime = fromSource(snapshot.uptime, connectionError)
-  // Monitors hidden in Settings are left out everywhere except the Settings page.
+  // Monitors hidden on this device are left out everywhere except Uptime settings.
   const uptime = withoutHidden(allUptime, settings.hiddenMonitors)
   const home = fromSource(snapshot.home, connectionError)
   const weather = fromSource(snapshot.weather, connectionError)
@@ -68,9 +68,7 @@ function App() {
           wakeLockHeld={wakeLockHeld}
           update={update}
           reset={reset}
-          uptime={allUptime}
           auth={auth}
-          home={home}
         />
       </AdminShell>
     )
@@ -108,10 +106,12 @@ function App() {
         <UptimePage
           health={health}
           uptime={uptime}
-          hiddenCount={(allUptime.data?.monitors.length ?? 0) - (uptime.data?.monitors.length ?? 0)}
+          allUptime={allUptime}
+          hidden={settings.hiddenMonitors}
+          update={update}
         />
       )}
-      {route === 'home' && <HomePage health={health} home={home} auth={auth} />}
+      {route === 'home' && <HomePage health={health} home={home} auth={auth} clock={settings.clock} />}
       {route === 'music' && (
         <MusicPage health={health} home={home} auth={auth} settings={settings} update={update} />
       )}

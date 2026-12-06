@@ -65,7 +65,7 @@ function MusicAssistantFrame({ url, compact = false }: { url: string; compact?: 
                   <a href={url} target="_blank" rel="noreferrer">
                     opening it in a new tab
                   </a>{' '}
-                  to see the browser's own message. The address can be changed under Settings → Music.
+                  to see the browser's own message. The address can be changed under Music settings at the bottom of this page.
                 </span>
               </>
             ) : (

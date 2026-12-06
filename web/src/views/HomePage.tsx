@@ -1,6 +1,8 @@
 import { type Auth } from '../auth'
 import RoomGrid from '../components/RoomGrid'
 import Automations from '../components/Automations'
+import { DeviceExtras, SunLightsSettings } from '../components/HomeSettings'
+import PageSettings from '../components/PageSettings'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
 import { automationsFrom, roomsFrom } from '../home'
 import { type Polled } from '../live'
@@ -8,14 +10,15 @@ import { type HomeSummary } from '../types/Snapshot'
 import { ApiState } from './ClusterPage'
 import { type Health } from './types'
 
-type Props = { health: Polled<Health>; home: Polled<HomeSummary>; auth: Auth }
+type Props = { health: Polled<Health>; home: Polled<HomeSummary>; auth: Auth; clock: '12h' | '24h' }
 
 // An Automations button (HA scenes and scripts, in a popup) in the header, then
 // Home Assistant's lights, plugs, fans and toggle helpers, one card per room (the
 // rooms you set in HA), one row per device with its main switch. A device's other
-// switches (a Kasa plug's status LED) are under Settings → Device extras.
+// switches (a Kasa plug's status LED) and "Lights follow the sun" are folded up
+// under Home settings at the bottom.
 // Speakers are on the Music page.
-function HomePage({ health, home, auth }: Props) {
+function HomePage({ health, home, auth, clock }: Props) {
   const rooms = roomsFrom(home.data?.entities ?? [])
   const automations = automationsFrom(home.data?.entities ?? [])
   const canControl = auth.controlsEnabled && auth.signedIn
@@ -58,6 +61,13 @@ function HomePage({ health, home, auth }: Props) {
 
       {home.updatedAt && rooms.length > 0 && (
         <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />
+      )}
+
+      {home.data && (
+        <PageSettings title="Home settings">
+          <SunLightsSettings home={home} auth={auth} clock={clock} />
+          <DeviceExtras home={home} auth={auth} />
+        </PageSettings>
       )}
     </>
   )

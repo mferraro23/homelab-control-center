@@ -187,12 +187,25 @@ function boardTabFrom(saved: unknown): BoardTab {
 // so nothing is lost on reload; gameLink() only ever links to http(s) addresses.
 function streamSitesFrom(value: unknown): StreamSite[] {
   if (!Array.isArray(value)) return []
-  return value.filter(
-    (s): s is StreamSite =>
-      typeof s === 'object' &&
-      s !== null &&
-      ['id', 'name', 'baseUrl', 'path'].every((k) => typeof (s as Record<string, unknown>)[k] === 'string'),
-  )
+  return value
+    .filter(
+      (s): s is StreamSite =>
+        typeof s === 'object' &&
+        s !== null &&
+        ['id', 'name', 'baseUrl', 'path'].every((k) => typeof (s as Record<string, unknown>)[k] === 'string'),
+    )
+    .map((site) => ({ ...site, path: inShownOrder(site.path) }))
+}
+
+// Paths saved before {team1}/{team2} existed put {away} before {home}. That's the
+// order shown for US sports, but soccer is shown (and linked) home first, so
+// {away}…{home} becomes {team1}…{team2}: the same for US sports, home first for
+// soccer. Paths that put {home} first, or use only one of them, stay as they are.
+function inShownOrder(path: string): string {
+  const away = path.search(/\{away(Name|City|Full)?(:\d+)?\}/)
+  const home = path.search(/\{home(Name|City|Full)?(:\d+)?\}/)
+  if (away === -1 || home === -1 || away > home) return path
+  return path.replace(/\{away(Name|City|Full)?(:\d+)?\}/g, '{team1$1$2}').replace(/\{home(Name|City|Full)?(:\d+)?\}/g, '{team2$1$2}')
 }
 
 // { "nba:NY": "nyk" }: string values only, blanks dropped.

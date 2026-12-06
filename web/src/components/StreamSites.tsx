@@ -1,5 +1,5 @@
 import { type Settings } from '../settings'
-import { LINK_TOKENS, type StreamSite, type TeamCodes, gameLink, newSite, sampleGame } from '../sports'
+import { LINK_TOKENS, type StreamSite, type TeamCodes, gameLink, newSite, sampleGame, sampleSoccerGame } from '../sports'
 
 // The streaming sites a game can be opened on (Sports → Setup; was in Settings). Each game's link
 // is the base address plus the path, with {tokens} filled in from the game; the
@@ -14,6 +14,7 @@ function StreamSites({
   update: (changes: Partial<Settings>) => void
 }) {
   const sample = sampleGame()
+  const soccer = sampleSoccerGame()
   const change = (id: string, changes: Partial<StreamSite>) =>
     update({ streamSites: sites.map((site) => (site.id === id ? { ...site, ...changes } : site)) })
 
@@ -42,6 +43,7 @@ function StreamSites({
         <ul className="site-list">
           {sites.map((site) => {
             const preview = gameLink(site, sample, codes)
+            const soccerPreview = gameLink(site, soccer, codes)
             return (
               <li key={site.id} className="site-item">
                 <input
@@ -75,8 +77,9 @@ function StreamSites({
                   Remove
                 </button>
                 <code className="site-preview">
-                  {preview ?? 'Enter a base address starting with https://'}
+                  {preview ? `Knicks @ Suns → ${preview}` : 'Enter a base address starting with https://'}
                 </code>
+                {soccerPreview && <code className="site-preview">Everton vs Fulham → {soccerPreview}</code>}
               </li>
             )
           })}

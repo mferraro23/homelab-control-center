@@ -374,7 +374,10 @@ function BoardUptime({
   update: (changes: Partial<Settings>) => void
 }) {
   const monitors = uptime.data?.monitors ?? []
+  // The settings sit outside the section so they're a direct child of the board's
+  // right column, which pins them to its bottom (level with the left column's Settings).
   return (
+    <>
     <section className="section-uptime">
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {!uptime.configured && <p className="empty">Uptime Kuma isn't set up on the API.</p>}
@@ -382,10 +385,11 @@ function BoardUptime({
         <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them under Uptime settings below.</p>
       )}
       {monitors.length > 0 && <UptimeList monitors={monitors} asOf={uptime.updatedAt} />}
-      <PageSettings title={hidden.length > 0 ? `Uptime settings · ${hidden.length} hidden` : 'Uptime settings'}>
-        <MonitorSettings uptime={allUptime} hidden={hidden} update={update} />
-      </PageSettings>
     </section>
+    <PageSettings title={hidden.length > 0 ? `Uptime settings · ${hidden.length} hidden` : 'Uptime settings'}>
+      <MonitorSettings uptime={allUptime} hidden={hidden} update={update} />
+    </PageSettings>
+    </>
   )
 }
 

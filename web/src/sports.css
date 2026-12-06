@@ -594,3 +594,22 @@
     grid-column: 3;
   }
 }
+
+/* ---------- Sports → Setup: streaming sites, then the codes ---------- */
+
+.sports-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.sports-setup-section > .eyebrow {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.sports-setup .site-list {
+  max-width: 720px;
+}

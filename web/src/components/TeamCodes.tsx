@@ -44,7 +44,10 @@ function TeamCodes({ leagues, codes, update }: Props) {
   }
 
   return (
-    <section className="team-codes" aria-label="Team codes">
+    <section className="team-codes sports-setup-section" aria-labelledby="codes-heading">
+      <h2 id="codes-heading" className="eyebrow">
+        League and team codes
+      </h2>
       <p className="hint">
         The codes in your streaming links: <code>{'{league}'}</code> for the league, <code>{'{away}'}</code> and{' '}
         <code>{'{home}'}</code> for the teams. Type your site&apos;s code over any that&apos;s wrong. Saved in this

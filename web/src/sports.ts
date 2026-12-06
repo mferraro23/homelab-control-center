@@ -90,11 +90,11 @@ export function newSite(): StreamSite {
 // first 3 letters: {awayCity:3} -> "new" for New York.
 export const LINK_TOKENS: { token: string; example: string }[] = [
   { token: '{date}', example: '2026-12-06 (the game’s day, your time zone)' },
-  { token: '{away} {home}', example: 'ny, phx (ESPN’s abbreviations, or yours from Sports → Team codes)' },
+  { token: '{away} {home}', example: 'ny, phx (ESPN’s abbreviations, or your team codes below)' },
   { token: '{awayName} {homeName}', example: 'knicks, suns' },
   { token: '{awayCity} {homeCity}', example: 'new-york, phoenix' },
   { token: '{awayFull} {homeFull}', example: 'new-york-knicks, phoenix-suns' },
-  { token: '{league}', example: 'nba, epl (or your codes from Sports → Codes)' },
+  { token: '{league}', example: 'nba, epl (or your league codes below)' },
 ]
 
 // "New York Knicks" -> "new-york-knicks"; accents dropped, anything else becomes "-".

@@ -4,6 +4,7 @@ import { shortAge } from '../format'
 import { type Polled } from '../live'
 import { type Settings } from '../settings'
 import { GameRow } from '../components/SportsGames'
+import StreamSites from '../components/StreamSites'
 import TeamCodes from '../components/TeamCodes'
 import { LEAGUES, type LeagueKey, dayLabel, groupByDay, useGames } from '../sports'
 import { type NewsSummary } from '../types/Snapshot'
@@ -19,9 +20,10 @@ type Props = {
 // sites from Settings, and casting happens from there (the site's or app's own
 // cast button).
 function SportsPage({ news, settings, update }: Props) {
-  // #/sports/teams shows the Team codes view in place of the games (same page, so
-  // the headlines stay; the back button returns to the games).
-  const showCodes = window.location.hash === '#/sports/teams'
+  // #/sports/setup shows the Setup view (streaming sites, league and team codes) in
+  // place of the games: same page, so the headlines stay, and Back returns to the
+  // games. #/sports/teams is the old address for it.
+  const showSetup = window.location.hash === '#/sports/setup' || window.location.hash === '#/sports/teams'
   const games = useGames(settings.sportsLeagues)
   const [openId, setOpenId] = useState<string | null>(null)
   const list = games.data?.games ?? []
@@ -42,14 +44,14 @@ function SportsPage({ news, settings, update }: Props) {
             <h1>Sports</h1>
           </div>
           <p className="subtitle">
-            {showCodes
-              ? 'League and team codes for your streaming links.'
+            {showSetup
+              ? 'Streaming sites, and the league and team codes in their links.'
               : 'Upcoming games from the leagues you follow. Tap one to watch it.'}
           </p>
         </div>
         <div className="page-meta">
-          <a className="button-quiet sports-view-link" href={showCodes ? '#/sports' : '#/sports/teams'}>
-            {showCodes ? '← Games' : 'Codes'}
+          <a className="button-quiet sports-view-link" href={showSetup ? '#/sports' : '#/sports/setup'}>
+            {showSetup ? '← Games' : 'Setup'}
           </a>
         </div>
       </header>
@@ -57,8 +59,11 @@ function SportsPage({ news, settings, update }: Props) {
       <div className="sports-layout">
         <SportsNews news={news} />
 
-        {showCodes ? (
-          <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
+        {showSetup ? (
+          <div className="sports-setup">
+            <StreamSites sites={settings.streamSites} codes={settings.teamCodes} update={update} />
+            <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
+          </div>
         ) : (
         <section className="sports-main" aria-label="Games">
           <div className="league-chips" role="group" aria-label="Leagues">

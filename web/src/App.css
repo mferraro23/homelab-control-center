@@ -887,8 +887,18 @@ a.nav-item:hover {
     gap: 14px;
   }
 
+  /* No card here: just the rows, so the totals read as part of the column like
+     the clock and weather beside them. */
   .board-top .facts {
-    padding: 2px 10px;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .board-top .facts > div + div {
+    border-top: 1px solid var(--line);
   }
 
   .board-side .board-top .facts > div {

@@ -124,7 +124,7 @@ export function WatchPanel({
                     )}
                   </>
                 ) : (
-                  <span className="text-warn">Check this site&apos;s address in Settings.</span>
+                  <span className="text-warn">Check this site&apos;s address in Sports → Setup.</span>
                 )}
               </li>
             )

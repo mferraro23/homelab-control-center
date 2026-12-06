@@ -8,7 +8,7 @@ import IssueIcon from './IssueIcon'
 // living room on at sunset and warm the Tri-Lamps later. HA runs them; the dashboard
 // shows when the next one is and turns them all on or off. docs/sun-lights-guide.md.
 
-// The switch in Settings. Like the light switches, it shows what HA reports, and
+// The switch in Home settings (bottom of the Home page). Like the light switches, it shows what HA reports, and
 // waits (disabled) after a tap until the next snapshot shows the change.
 export function SunLightsSwitch({ sun, labelId, onSignedOut }: { sun: SunInfo; labelId: string; onSignedOut: () => void }) {
   const on = sunLightsOn(sun)

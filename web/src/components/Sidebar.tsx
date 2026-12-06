@@ -6,14 +6,14 @@ export type Page = NavPage | 'settings'
 
 type Props = {
   active: Page
-  order: NavPage[] // saved per device (Settings → Sidebar)
+  order: NavPage[] // saved per device (Settings → Sidebar order)
   onReorder: (order: NavPage[]) => void
   connection: Connection // the live connection to the API, shown at the bottom
   issues?: Partial<Record<NavPage, number>> // a red count next to a page (e.g. nodes not Ready)
 }
 
 // The admin layout's navigation, in the order this device saved. Drag an item to
-// move it (mouse); on touch screens or with the keyboard, use Settings → Sidebar.
+// move it (mouse); on touch screens or with the keyboard, use Settings → Sidebar order.
 function Sidebar({ active, order, onReorder, connection, issues = {} }: Props) {
   const [dragging, setDragging] = useState<NavPage | null>(null)
   const [over, setOver] = useState<NavPage | null>(null)

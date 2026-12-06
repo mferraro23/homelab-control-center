@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 // Night mode for the wall board: when it's night, the board shows a dim clock on
 // black instead of every panel, so the tablet doesn't light up the room.
 //
-// - Scheduled: between nightStart and nightEnd (Settings → Wall display). A tap
+// - Scheduled: between nightStart and nightEnd (Settings → This device → Wall display). A tap
 //   shows the full board for PEEK_MS, then it goes dark again.
 // - Now: the moon button on the board starts it right away, until the next
 //   nightEnd. A tap ends it (you asked for it, so you can take it back).

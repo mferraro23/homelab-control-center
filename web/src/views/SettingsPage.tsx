@@ -1,11 +1,6 @@
 import { useId, useState } from 'react'
 import { type Auth } from '../auth'
-import { EntityToggle } from '../components/EntityControls'
-import { SunLightsSwitch } from '../components/SunLights'
-import { roomsFrom, stateLabel } from '../home'
-import { type Polled } from '../live'
-import { monitorLabel } from '../services'
-import { formatTime } from '../sun'
+import Row from '../components/SettingRow'
 import {
   DEFAULT_ACCENT,
   DEFAULT_NAV_ORDER,
@@ -15,7 +10,6 @@ import {
   hexColorFrom,
   timeFrom,
 } from '../settings'
-import { type HomeSummary, type UptimeSummary } from '../types/Snapshot'
 import { wakeLockSupported } from '../useWakeLock'
 
 type Props = {
@@ -24,12 +18,13 @@ type Props = {
   wakeLockHeld: boolean
   update: (changes: Partial<Settings>) => void
   reset: () => void
-  uptime: Polled<UptimeSummary> // every monitor, including hidden ones
-  home: Polled<HomeSummary>
   auth: Auth
 }
 
-function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, uptime, auth, home }: Props) {
+// What applies to the whole dashboard on this device, plus the sign-in. Settings that
+// only matter on one page live folded up at the bottom of that page (Home, Music,
+// Uptime) or in its own setup view (Sports → Setup).
+function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset, auth }: Props) {
   const boardUrl = `${window.location.origin}${window.location.pathname}?layout=board`
 
   return (
@@ -37,10 +32,15 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
       <header className="page-head">
         <div>
           <h1>Settings</h1>
-          <p className="subtitle">Saved in this browser, so each device can be set up differently.</p>
+          <p className="subtitle">
+            For the whole dashboard on this device. Settings for one page are on that page: at the bottom of Home,
+            Music and Uptime, and under Setup on Sports.
+          </p>
         </div>
       </header>
 
+      <h2 className="settings-group">This device</h2>
+      <p className="settings-group-note">Saved in this browser, so each device can be set up differently.</p>
       <div className="settings-grid">
         <section className="settings-section">
           <h2 className="eyebrow">Display</h2>
@@ -186,16 +186,12 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
         </section>
 
         <SidebarSettings order={settings.navOrder} update={update} />
+      </div>
 
+      <h2 className="settings-group">Account</h2>
+      <p className="settings-group-note">The password that lets this browser use switches and controls.</p>
+      <div className="settings-grid">
         <ControlsSettings auth={auth} />
-
-        <MonitorSettings uptime={uptime} hidden={settings.hiddenMonitors} update={update} />
-
-        <SunLightsSettings home={home} auth={auth} clock={settings.clock} />
-
-        <DeviceExtras home={home} auth={auth} />
-
-        <MusicSettings url={settings.musicAssistantUrl} update={update} />
 
       </div>
 
@@ -215,9 +211,10 @@ function SidebarSettings({ order, update }: { order: NavPage[]; update: (changes
     update({ navOrder: next })
   }
   const isDefault = order.join() === DEFAULT_NAV_ORDER.join()
+  // Set once and forgotten, so it starts folded.
   return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Sidebar</h2>
+    <details className="settings-section settings-fold">
+      <summary className="eyebrow">Sidebar order</summary>
       <p className="hint">
         Drag pages in the sidebar to reorder them, or use the arrows here. The top one opens when you go to the
         dashboard&apos;s address. Saved in this browser.
@@ -253,7 +250,7 @@ function SidebarSettings({ order, update }: { order: NavPage[]; update: (changes
           Default order
         </button>
       )}
-    </section>
+    </details>
   )
 }
 
@@ -275,9 +272,13 @@ function ControlsSettings({ auth }: { auth: Auth }) {
     if (!problem) setPassword('')
   }
 
+  // Folded once signed in; open while there's something to do.
+  const needsAction = auth.checked && auth.controlsEnabled && !auth.signedIn
   return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Controls</h2>
+    <details className="settings-section settings-fold" open={needsAction}>
+      <summary className="eyebrow">
+        Controls{auth.checked && auth.controlsEnabled && (auth.signedIn ? ' · signed in' : ' · signed out')}
+      </summary>
       {!auth.checked && <p className="hint">Checking…</p>}
       {auth.checked && !auth.controlsEnabled && (
         <p className="hint">
@@ -324,220 +325,7 @@ function ControlsSettings({ auth }: { auth: Auth }) {
           )}
         </form>
       )}
-    </section>
-  )
-}
-
-// A device's secondary switches, like the status LED on a Kasa plug. Rarely used, so
-// they live here instead of cluttering the Home page. They change the real device
-// (through Home Assistant), so they need the same sign-in as the Home page switches.
-function DeviceExtras({ home, auth }: { home: Polled<HomeSummary>; auth: Auth }) {
-  const devices = roomsFrom(home.data?.entities ?? [])
-    .flatMap((room) => room.devices)
-    .filter((device) => device.extras.length > 0)
-  if (devices.length === 0) return null
-  const canControl = auth.controlsEnabled && auth.signedIn
-
-  return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Device extras</h2>
-      <p className="hint">
-        Extra switches some devices have, like the status light on a smart plug. They change the real device in Home
-        Assistant{canControl ? '.' : ', so sign in above to use them.'}
-      </p>
-      {devices.flatMap((device) =>
-        device.extras.map(({ entity, label }) => (
-          <Row
-            key={entity.entityId}
-            title={`${device.name}: ${label}`}
-            description={device.area ?? 'No room'}
-            control={() =>
-              canControl && entity.state !== 'unavailable' ? (
-                <EntityToggle entity={entity} label={`${device.name} ${label}`} onSignedOut={auth.refresh} />
-              ) : (
-                <span className="text-faint">{stateLabel(entity.state)}</span>
-              )
-            }
-          />
-        )),
-      )}
-    </section>
-  )
-}
-
-// "Lights follow the sun": turns the Home Assistant automations behind it on or off.
-// For the whole house, not this device: HA keeps the setting.
-function SunLightsSettings({ home, auth, clock }: { home: Polled<HomeSummary>; auth: Auth; clock: '12h' | '24h' }) {
-  const sun = home.data?.sun
-  if (!home.configured || !home.data) return null
-  const canControl = auth.controlsEnabled && auth.signedIn
-  const automations = sun?.automations ?? []
-
-  return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Lights follow the sun</h2>
-      {automations.length === 0 ? (
-        <p className="hint">
-          Not set up: Home Assistant has no automations whose ID starts with <code>automation.sun_</code>. Add them with{' '}
-          <code>docs/sun-lights-guide.md</code>, and they show up here to turn on and off.
-        </p>
-      ) : (
-        <>
-          <Row
-            title="Lights follow the sun"
-            description={
-              <>
-                For the whole house: Home Assistant runs the schedule, and this turns it on or off.
-                {sun?.nextSetting ? (
-                  <> Next sunset {formatTime(sun.nextSetting, clock)}.</>
-                ) : (
-                  <> Add Home Assistant's Sun integration to see sunset times here.</>
-                )}
-                {!canControl && ' Sign in above to change it.'}
-              </>
-            }
-            control={(labelId) =>
-              canControl && sun ? (
-                <SunLightsSwitch sun={sun} labelId={labelId} onSignedOut={auth.refresh} />
-              ) : (
-                <span className="text-faint">{automations.some((a) => a.enabled) ? 'On' : 'Off'}</span>
-              )
-            }
-          />
-          <ul className="sun-list">
-            {automations.map((a) => (
-              <li key={a.entityId}>
-                <span>{a.name}</span>
-                <span className="text-faint">
-                  {!a.enabled
-                    ? 'off'
-                    : a.lastTriggered
-                      ? `last ran ${new Date(a.lastTriggered).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${formatTime(a.lastTriggered, clock)}`
-                      : 'not run yet'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  )
-}
-
-// Where the Music page finds Music Assistant's own app. https://music.lan is the
-// route in cluster/music-assistant/; change it if you serve it elsewhere.
-function MusicSettings({ url, update }: { url: string; update: (changes: Partial<Settings>) => void }) {
-  const [draft, setDraft] = useState(url)
-  const valid = /^https?:\/\/\S+$/.test(draft)
-  return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Music</h2>
-      <Row
-        title="Music Assistant address"
-        description={
-          <>
-            Shown under the now-playing bar on the Music page. Use https: a plain http address won&apos;t load inside
-            the HTTPS dashboard.{!valid && <span className="text-warn"> Enter an address starting with https://.</span>}
-          </>
-        }
-        control={(labelId) => (
-          <input
-            className="text-input"
-            aria-labelledby={labelId}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={() => (valid ? update({ musicAssistantUrl: draft.trim() }) : setDraft(url))}
-          />
-        )}
-      />
-    </section>
-  )
-}
-
-// Which Uptime Kuma monitors this device shows. Hiding one here only affects the
-// dashboard on this device: it disappears from the Uptime page, the "Services up"
-// count and "Needs attention". Kuma keeps monitoring it and alerting as before.
-function MonitorSettings({
-  uptime,
-  hidden,
-  update,
-}: {
-  uptime: Polled<UptimeSummary>
-  hidden: number[]
-  update: (changes: Partial<Settings>) => void
-}) {
-  const monitors = uptime.data?.monitors ?? []
-  const setShown = (id: number, shown: boolean) =>
-    update({ hiddenMonitors: shown ? hidden.filter((h) => h !== id) : [...hidden, id] })
-
-  return (
-    <section className="settings-section">
-      <h2 className="eyebrow">Uptime monitors</h2>
-      {!uptime.configured && <p className="hint">Uptime Kuma isn't set up on the API yet.</p>}
-      {uptime.configured && !uptime.data && <p className="hint">Loading monitors…</p>}
-      {uptime.data && monitors.length === 0 && (
-        <p className="hint">The status page has no monitors. Add some to it in Uptime Kuma.</p>
-      )}
-      {monitors.length > 0 && (
-        <>
-          <p className="hint">
-            Hidden monitors only disappear from this device&apos;s dashboard. Uptime Kuma still checks them and still
-            sends its alerts. Only monitors on Kuma&apos;s “{uptime.data?.title}” status page are listed: add others to
-            that page in Kuma to see them here.
-          </p>
-          {monitors.map((monitor) => (
-            <Row
-              key={monitor.id}
-              title={monitor.name}
-              description={`${monitor.group ? `${monitor.group} · ` : ''}${monitorLabel(monitor)}`}
-              control={(labelId) => (
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  aria-labelledby={labelId}
-                  checked={!hidden.includes(monitor.id)}
-                  onChange={(event) => setShown(monitor.id, event.target.checked)}
-                />
-              )}
-            />
-          ))}
-          {hidden.length > 0 && (
-            <button type="button" className="button-quiet" onClick={() => update({ hiddenMonitors: [] })}>
-              Show all monitors
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
-// One setting: title and description on the left, the control on the right.
-// The title's id labels the control, so screen readers announce "Layout, radio group".
-function Row({
-  title,
-  description,
-  control,
-  children,
-}: {
-  title: string
-  description: React.ReactNode
-  control: (labelId: string) => React.ReactNode
-  children?: React.ReactNode
-}) {
-  const labelId = useId()
-  return (
-    <div className="setting">
-      <div className="setting-text">
-        <div id={labelId} className="setting-title">
-          {title}
-        </div>
-        <p className="setting-description">{description}</p>
-        {children}
-      </div>
-      <div className="setting-control">{control(labelId)}</div>
-    </div>
+    </details>
   )
 }
 

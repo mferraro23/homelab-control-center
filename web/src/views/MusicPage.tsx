@@ -1,5 +1,7 @@
 import { type Auth } from '../auth'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
+import MusicSettings from '../components/MusicSettings'
+import PageSettings from '../components/PageSettings'
 import NowPlaying from '../components/NowPlaying'
 import { SourceMessage, UpdatedAt } from '../components/SourceStatus'
 import { musicPlayers, pickPlayer } from '../home'
@@ -58,6 +60,10 @@ function MusicPage({ health, home, auth, settings, update }: Props) {
       )}
 
       <MusicAssistantFrame url={settings.musicAssistantUrl} />
+
+      <PageSettings title="Music settings">
+        <MusicSettings url={settings.musicAssistantUrl} update={update} />
+      </PageSettings>
     </>
   )
 }

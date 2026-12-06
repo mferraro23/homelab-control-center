@@ -353,7 +353,7 @@ function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {!uptime.configured && <p className="empty">Uptime Kuma isn't set up on the API.</p>}
       {uptime.data && monitors.length === 0 && (
-        <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them in Settings.</p>
+        <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them under Uptime settings on the Uptime page.</p>
       )}
       {monitors.length > 0 && <UptimeList monitors={monitors} asOf={uptime.updatedAt} />}
     </section>

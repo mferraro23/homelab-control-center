@@ -486,7 +486,7 @@ function SportsSettings({
           </li>
         ))}
         <li>
-          A team code wrong for your sites? Fix it on <a href="#/sports/teams">Sports → Team codes</a>.
+          A league or team code wrong for your sites? Fix it on <a href="#/sports/teams">Sports → Codes</a>.
         </li>
         <li>
           Add <code>:3</code> to keep the first 3 letters: <code>{'{awayCity:3}-{homeName:3}'}</code> → new-sun

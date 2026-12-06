@@ -60,17 +60,21 @@ export type SportsTeamInfo = {
 
 export type SportsTeams = { teams: SportsTeamInfo[]; failedLeagues: string[] }
 
-// Your own codes for teams whose ESPN abbreviation doesn't match your streaming
-// site's links, keyed by league and ESPN code: { "nba:NY": "nyk" }. Used for
-// {away} and {home}.
+// Your own codes for your streaming sites' links, where ESPN's (or ours) don't match:
+// teams keyed by league and ESPN code, { "nba:NY": "nyk" }, used for {away}/{home};
+// leagues keyed "league:<key>", { "league:epl": "pl" }, used for {league}.
 export type TeamCodes = Record<string, string>
 
 export function codeKey(league: string, abbreviation: string): string {
   return `${league}:${abbreviation.toUpperCase()}`
 }
 
+export function leagueCodeKey(league: string): string {
+  return `league:${league}`
+}
+
 // A streaming site from Settings. A game's link is baseUrl + path, with the {tokens}
-// in path filled in from the game, e.g. "https://example.tv/watch" + "{date}/{away}-{home}".
+// in path filled in from the game, e.g. "https://example.tv/watch" + "{league}/{date}/{away}-{home}".
 export type StreamSite = {
   id: string
   name: string
@@ -79,7 +83,7 @@ export type StreamSite = {
 }
 
 export function newSite(): StreamSite {
-  return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: '', baseUrl: '', path: '{date}/{away}-{home}' }
+  return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: '', baseUrl: '', path: '{league}/{date}/{away}-{home}' }
 }
 
 // What each token becomes, for the Settings hint. Add ":3" to any token to keep the
@@ -90,7 +94,7 @@ export const LINK_TOKENS: { token: string; example: string }[] = [
   { token: '{awayName} {homeName}', example: 'knicks, suns' },
   { token: '{awayCity} {homeCity}', example: 'new-york, phoenix' },
   { token: '{awayFull} {homeFull}', example: 'new-york-knicks, phoenix-suns' },
-  { token: '{league}', example: 'nba' },
+  { token: '{league}', example: 'nba, epl (or your codes from Sports → Codes)' },
 ]
 
 // "New York Knicks" -> "new-york-knicks"; accents dropped, anything else becomes "-".
@@ -121,7 +125,12 @@ function tokenValues(game: SportsGame, codes: TeamCodes): Record<string, string>
       [`${side}Full`]: slug(t.displayName),
     }
   }
-  return { date: localDate(game.start), league: game.league, ...team('away'), ...team('home') }
+  return {
+    date: localDate(game.start),
+    league: slug(codes[leagueCodeKey(game.league)] ?? game.league),
+    ...team('away'),
+    ...team('home'),
+  }
 }
 
 // The site's link for one game, or null if the base address isn't a web address

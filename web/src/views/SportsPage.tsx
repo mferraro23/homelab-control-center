@@ -43,13 +43,13 @@ function SportsPage({ news, settings, update }: Props) {
           </div>
           <p className="subtitle">
             {showCodes
-              ? 'Team codes for your streaming links.'
+              ? 'League and team codes for your streaming links.'
               : 'Upcoming games from the leagues you follow. Tap one to watch it.'}
           </p>
         </div>
         <div className="page-meta">
           <a className="button-quiet sports-view-link" href={showCodes ? '#/sports' : '#/sports/teams'}>
-            {showCodes ? '← Games' : 'Team codes'}
+            {showCodes ? '← Games' : 'Codes'}
           </a>
         </div>
       </header>

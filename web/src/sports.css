@@ -613,3 +613,22 @@
 .sports-setup .site-list {
   max-width: 720px;
 }
+
+/* Board Sports tab: league chips with the Setup button at the end. */
+.board-sports-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.board-sports-bar .league-chips {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.board-sports-setup {
+  flex: none;
+  padding: 8px 15px;
+  font-size: 15px;
+}

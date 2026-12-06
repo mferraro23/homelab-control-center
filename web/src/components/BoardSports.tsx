@@ -14,6 +14,8 @@ import {
   useGames,
 } from '../sports'
 import { GameRow } from './SportsGames'
+import StreamSites from './StreamSites'
+import TeamCodes from './TeamCodes'
 
 type Props = {
   settings: Settings
@@ -28,6 +30,9 @@ function BoardSports({ settings, update }: Props) {
   const list = games.data?.games ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const [watching, setWatching] = useState<{ site: StreamSite; url: string; game: SportsGame } | null>(null)
+  // The Sports page's Setup view (streaming sites, league and team codes), here
+  // too: the board can't open other pages.
+  const [setup, setSetup] = useState(false)
   const keyOf = (g: SportsGame) => `${g.league}-${g.id}`
 
   const toggleLeague = (key: LeagueKey) =>
@@ -39,6 +44,7 @@ function BoardSports({ settings, update }: Props) {
 
   return (
     <div className="board-sports">
+      <div className="board-sports-bar">
       <div className="league-chips" role="group" aria-label="Leagues">
         {LEAGUES.map((league) => (
           <button
@@ -52,7 +58,18 @@ function BoardSports({ settings, update }: Props) {
           </button>
         ))}
       </div>
+        <button type="button" className="button-quiet board-sports-setup" aria-pressed={setup} onClick={() => setSetup((s) => !s)}>
+          {setup ? '← Games' : 'Setup'}
+        </button>
+      </div>
 
+      {setup ? (
+        <div className="sports-setup">
+          <StreamSites sites={settings.streamSites} codes={settings.teamCodes} update={update} />
+          <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
+        </div>
+      ) : (
+      <>
       {games.error && <p className="text-warn">Couldn&apos;t load games ({games.error}).</p>}
       {(games.data?.failedLeagues.length ?? 0) > 0 && (
         <p className="text-warn">ESPN didn&apos;t answer for {games.data?.failedLeagues.join(', ')}.</p>
@@ -81,6 +98,9 @@ function BoardSports({ settings, update }: Props) {
           </ul>
         </div>
       ))}
+
+      </>
+      )}
 
       {watching && <LinkSheet {...watching} clock={settings.clock} onClose={() => setWatching(null)} />}
     </div>

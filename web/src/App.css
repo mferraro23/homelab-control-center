@@ -763,7 +763,8 @@ a.nav-item:hover {
 
 .board {
   display: grid;
-  grid-template-columns: minmax(250px, 23%) 1fr;
+  /* Wide enough for the clock and the totals side by side (.board-top). */
+  grid-template-columns: minmax(320px, 26%) 1fr;
   gap: 16px;
   /* Exactly one screen: the page never scrolls, only the right side does.
      dvh = the visible height, which on tablets excludes the browser's own bars. */
@@ -860,8 +861,9 @@ a.nav-item:hover {
 }
 
 /* The top of the board's left column: clock, date and weather, then the totals.
-   When the column is wide enough (a big tablet), the totals sit to the right of the
-   clock in a smaller card, which leaves the news more room below. */
+   On a tablet the totals sit to the right of the clock, without a card, which
+   leaves the news more room below. Only a really narrow column (a phone) stacks
+   them, with the card. The clock is sized to the column (cqw) so it fits its half. */
 .board-side {
   container-type: inline-size;
 }
@@ -879,12 +881,32 @@ a.nav-item:hover {
   min-width: 0;
 }
 
-@container (min-width: 380px) {
+@container (min-width: 270px) {
+  .board-top .clock-time {
+    font-size: clamp(30px, 12.5cqw, 64px);
+  }
+
+  .board-top .clock-period {
+    font-size: 13px;
+  }
+
+  .board-top .clock-date {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
   .board-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
     gap: 14px;
+  }
+
+  /* As tall as the totals beside it: clock and date at the top, weather at the
+     bottom, so the weather ends level with the last total. */
+  .board-top .board-now {
+    justify-content: space-between;
+    gap: 10px;
   }
 
   /* No card here: just the rows, so the totals read as part of the column like
@@ -913,12 +935,12 @@ a.nav-item:hover {
   }
 
   .board-top .board-weather-icon {
-    width: 28px;
-    height: 28px;
+    width: 42px;
+    height: 42px;
   }
 
   .board-top .board-weather-temp {
-    font-size: 26px;
+    font-size: 40px;
   }
 }
 
@@ -2607,4 +2629,18 @@ button.hidden-note {
   .settings-fold > summary::after {
     transition: none;
   }
+}
+
+/* Page settings on the board: a size up for touch. On the Music tab (exactly one
+   screen tall) it sits under Music Assistant, which gives up the room it needs. */
+.board-main .page-settings > summary {
+  padding: 6px 0;
+  font-size: 15px;
+}
+
+.board-main-fill .page-settings {
+  flex: none;
+  margin-top: 16px;
+  max-height: 50vh;
+  overflow-y: auto;
 }

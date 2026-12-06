@@ -892,13 +892,21 @@ a.nav-item:hover {
 
   .board-top .clock-date {
     font-size: 13px;
+    white-space: nowrap;
   }
 
   .board-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
     gap: 14px;
+  }
+
+  /* As tall as the totals beside it: clock and date at the top, weather at the
+     bottom, so the weather ends level with the last total. */
+  .board-top .board-now {
+    justify-content: space-between;
+    gap: 10px;
   }
 
   /* No card here: just the rows, so the totals read as part of the column like
@@ -927,12 +935,12 @@ a.nav-item:hover {
   }
 
   .board-top .board-weather-icon {
-    width: 28px;
-    height: 28px;
+    width: 42px;
+    height: 42px;
   }
 
   .board-top .board-weather-temp {
-    font-size: 26px;
+    font-size: 40px;
   }
 }
 

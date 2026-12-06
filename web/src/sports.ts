@@ -74,7 +74,7 @@ export function leagueCodeKey(league: string): string {
 }
 
 // A streaming site from Settings. A game's link is baseUrl + path, with the {tokens}
-// in path filled in from the game, e.g. "https://example.tv/watch" + "{league}/{date}/{away}-{home}".
+// in path filled in from the game, e.g. "https://example.tv/watch" + "{league}/{date}/{team1}-{team2}".
 export type StreamSite = {
   id: string
   name: string
@@ -83,13 +83,14 @@ export type StreamSite = {
 }
 
 export function newSite(): StreamSite {
-  return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: '', baseUrl: '', path: '{league}/{date}/{away}-{home}' }
+  return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: '', baseUrl: '', path: '{league}/{date}/{team1}-{team2}' }
 }
 
 // What each token becomes, for the Settings hint. Add ":3" to any token to keep the
 // first 3 letters: {awayCity:3} -> "new" for New York.
 export const LINK_TOKENS: { token: string; example: string }[] = [
   { token: '{date}', example: '2026-12-06 (the game’s day, your time zone)' },
+  { token: '{team1} {team2}', example: 'the teams in the order shown: home first for soccer, away first for US sports' },
   { token: '{away} {home}', example: 'ny, phx (ESPN’s abbreviations, or your team codes below)' },
   { token: '{awayName} {homeName}', example: 'knicks, suns' },
   { token: '{awayCity} {homeCity}', example: 'new-york, phoenix' },
@@ -115,21 +116,37 @@ export function localDate(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+// Soccer lists the home team first ("Everton vs Fulham"); US sports list the
+// away team first ("Knicks @ Suns").
+export const SOCCER_LEAGUES: readonly string[] = ['mls', 'epl', 'laliga', 'ucl']
+
+export function isSoccer(league: string): boolean {
+  return SOCCER_LEAGUES.includes(league)
+}
+
+// The two teams in the order they're shown, and what goes between them.
+export function matchup(game: SportsGame): { first: SportsTeam; second: SportsTeam; joiner: string } {
+  return isSoccer(game.league)
+    ? { first: game.home, second: game.away, joiner: 'vs' }
+    : { first: game.away, second: game.home, joiner: '@' }
+}
+
 function tokenValues(game: SportsGame, codes: TeamCodes): Record<string, string> {
-  const team = (side: 'away' | 'home') => {
-    const t = game[side]
-    return {
-      [side]: slug(codes[codeKey(game.league, t.abbreviation)] ?? t.abbreviation),
-      [`${side}Name`]: slug(t.name),
-      [`${side}City`]: slug(t.location),
-      [`${side}Full`]: slug(t.displayName),
-    }
-  }
+  const team = (prefix: string, t: SportsTeam) => ({
+    [prefix]: slug(codes[codeKey(game.league, t.abbreviation)] ?? t.abbreviation),
+    [`${prefix}Name`]: slug(t.name),
+    [`${prefix}City`]: slug(t.location),
+    [`${prefix}Full`]: slug(t.displayName),
+  })
+  const { first, second } = matchup(game)
   return {
     date: localDate(game.start),
     league: slug(codes[leagueCodeKey(game.league)] ?? game.league),
-    ...team('away'),
-    ...team('home'),
+    ...team('away', game.away),
+    ...team('home', game.home),
+    // In the order shown: home first for soccer, away first otherwise.
+    ...team('team1', first),
+    ...team('team2', second),
   }
 }
 
@@ -187,6 +204,21 @@ export function dayLabel(day: string): string {
 
 export function formatClock(iso: string, clock: '12h' | '24h'): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clock === '12h' })
+}
+
+// A soccer one for the preview too: Everton (home) vs Fulham, today at 10:00.
+export function sampleSoccerGame(): SportsGame {
+  const start = new Date()
+  start.setHours(10, 0, 0, 0)
+  const team = (abbreviation: string, name: string): SportsTeam => ({
+    abbreviation,
+    location: name,
+    name,
+    displayName: name,
+    logo: null,
+    score: null,
+  })
+  return { ...sampleGame(), id: 'sample-soccer', league: 'epl', start: start.toISOString(), home: team('EVE', 'Everton'), away: team('FUL', 'Fulham') }
 }
 
 // A made-up game for the Settings preview: Knicks at Suns, tonight at 7:30.

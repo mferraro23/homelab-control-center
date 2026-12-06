@@ -7,6 +7,7 @@ import {
   gameLink,
   leagueLabel,
   formatClock,
+  matchup,
   sitesCarrying,
 } from '../sports'
 
@@ -45,8 +46,8 @@ export function GameRow({
           )}
         </span>
         <span className="game-teams">
-          <TeamLine team={game.away} live={live} />
-          <TeamLine team={game.home} live={live} home />
+          <TeamLine team={matchup(game).first} live={live} />
+          <TeamLine team={matchup(game).second} live={live} joiner={matchup(game).joiner} />
         </span>
         <span className="game-meta">
           <span className="page-tag tag-neutral">{leagueLabel(game.league)}</span>
@@ -58,12 +59,13 @@ export function GameRow({
   )
 }
 
-export function TeamLine({ team, live, home = false }: { team: SportsTeam; live: boolean; home?: boolean }) {
+// joiner: shown before the second team, "@" (US sports) or "vs" (soccer).
+export function TeamLine({ team, live, joiner }: { team: SportsTeam; live: boolean; joiner?: string }) {
   return (
     <span className="team-line">
       {team.logo ? <img className="team-logo" src={team.logo} alt="" loading="lazy" /> : <span className="team-logo" />}
       <span className="team-name">
-        {home && <span className="team-at">@ </span>}
+        {joiner && <span className="team-at">{joiner} </span>}
         {team.displayName}
       </span>
       {live && team.score !== null && <span className="team-score num">{team.score}</span>}

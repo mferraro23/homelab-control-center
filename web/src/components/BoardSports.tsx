@@ -11,6 +11,7 @@ import {
   groupByDay,
   leagueLabel,
   localDate,
+  matchup,
   useGames,
 } from '../sports'
 import { GameRow } from './SportsGames'
@@ -157,7 +158,8 @@ function LinkSheet({
               {site.name || 'Stream'} · {leagueLabel(game.league)} · {when}
             </span>
             <h2 id="link-sheet-title">
-              {game.away.displayName} <span className="team-at">@</span> {game.home.displayName}
+              {matchup(game).first.displayName} <span className="team-at">{matchup(game).joiner}</span>{' '}
+              {matchup(game).second.displayName}
             </h2>
           </div>
           <button type="button" className="button-quiet" onClick={onClose}>

@@ -152,4 +152,5 @@ export type Snapshot = {
   home?: SourceState<HomeSummary>
   weather?: SourceState<WeatherSummary>
   news?: SourceState<NewsSummary>
+  sportsNews?: SourceState<NewsSummary> // api/Connectors/SportsNewsConnector.cs: same shape, sports feeds
 }

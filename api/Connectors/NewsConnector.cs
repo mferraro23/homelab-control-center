@@ -72,11 +72,14 @@ public partial class NewsConnector(
     // RefreshMinutes: feeds are often just slow once.
     public static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(2);
 
-    public string Key => "news";
-    public string DisplayName => "News";
+    // Virtual so SportsNewsConnector can reuse all of this with its own key and feeds.
+    public virtual string Key => "news";
+    public virtual string DisplayName => "News";
     public bool IsConfigured => options.Value.Enabled && Feeds.Length > 0;
 
-    private NewsFeed[] Feeds => options.Value.Feeds is { Length: > 0 } feeds ? feeds : NewsOptions.DefaultFeeds;
+    protected virtual NewsFeed[] DefaultFeeds => NewsOptions.DefaultFeeds;
+
+    private NewsFeed[] Feeds => options.Value.Feeds is { Length: > 0 } feeds ? feeds : DefaultFeeds;
 
     public async Task<object> FetchAsync(CancellationToken ct)
     {

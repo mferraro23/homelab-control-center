@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_LEAGUES, isLeague, type LeagueKey, type StreamSite } from './sports'
 
 // Display settings, saved per device in the browser (localStorage), not on the API:
 // the wall tablet wants the status board while the laptop wants the admin table.
@@ -26,22 +27,26 @@ export type Settings = {
   nightMode: boolean
   nightStart: string
   nightEnd: string
+  // Sports page: the leagues it lists, and the streaming sites a game can be opened on.
+  sportsLeagues: LeagueKey[]
+  streamSites: StreamSite[]
 }
 
-export type BoardTab = 'home' | 'music' | 'nodes' | 'pihole' | 'uptime'
+export type BoardTab = 'home' | 'music' | 'sports' | 'nodes' | 'pihole' | 'uptime'
 
-export type NavPage = 'home' | 'music' | 'cluster' | 'uptime' | 'pihole'
+export type NavPage = 'home' | 'music' | 'sports' | 'cluster' | 'uptime' | 'pihole'
 
 export const NAV_LABELS: Record<NavPage, string> = {
   home: 'Home',
   music: 'Music',
+  sports: 'Sports',
   cluster: 'Cluster',
   uptime: 'Uptime',
   pihole: 'Pi-hole',
 }
 
 // Everyday pages first (the house), then the homelab ones.
-export const DEFAULT_NAV_ORDER: NavPage[] = ['home', 'music', 'cluster', 'uptime', 'pihole']
+export const DEFAULT_NAV_ORDER: NavPage[] = ['home', 'music', 'sports', 'cluster', 'uptime', 'pihole']
 
 // Whatever was saved, cleaned up: unknown entries dropped, duplicates removed, and
 // any page added in a later version appended, so an old saved order never hides it.
@@ -66,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   nightMode: false,
   nightStart: '22:00',
   nightEnd: '07:00',
+  sportsLeagues: DEFAULT_LEAGUES,
+  streamSites: [],
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -110,6 +117,10 @@ function load(): Settings {
     nightMode: saved.nightMode === true,
     nightStart: timeFrom(saved.nightStart) ?? DEFAULT_SETTINGS.nightStart,
     nightEnd: timeFrom(saved.nightEnd) ?? DEFAULT_SETTINGS.nightEnd,
+    sportsLeagues: Array.isArray(saved.sportsLeagues)
+      ? saved.sportsLeagues.filter((l, i, all): l is LeagueKey => isLeague(l) && all.indexOf(l) === i)
+      : DEFAULT_SETTINGS.sportsLeagues,
+    streamSites: streamSitesFrom(saved.streamSites),
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)
@@ -163,9 +174,21 @@ export function useSettings() {
 
 // The tab the board was left on; anything unknown opens Home.
 function boardTabFrom(saved: unknown): BoardTab {
-  return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
+  return (['home', 'music', 'sports', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
     ? (saved as BoardTab)
     : DEFAULT_SETTINGS.boardTab
+}
+
+// Sites with the right fields. Addresses are kept as typed, even half-finished ones,
+// so nothing is lost on reload; gameLink() only ever links to http(s) addresses.
+function streamSitesFrom(value: unknown): StreamSite[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (s): s is StreamSite =>
+      typeof s === 'object' &&
+      s !== null &&
+      ['id', 'name', 'baseUrl', 'path'].every((k) => typeof (s as Record<string, unknown>)[k] === 'string'),
+  )
 }
 
 // "07:00" and "22:30" pass; anything else (including "7:00") is null.

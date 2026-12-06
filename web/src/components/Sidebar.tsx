@@ -128,6 +128,13 @@ export function NavIcon({ page }: { page: Page }) {
         <circle cx="18" cy="16" r="3" />
       </>
     ),
+    sports: (
+      <>
+        <path d="M8 21h8M12 17v4" />
+        <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
+        <path d="M17 6h3v1a3 3 0 0 1-3 3M7 6H4v1a3 3 0 0 0 3 3" />
+      </>
+    ),
     pihole: (
       <>
         <path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z" />

@@ -1,0 +1,204 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Options;
+
+namespace api.Connectors;
+
+public class SportsOptions
+{
+    public const string Section = "Sports";
+
+    // How far ahead the Sports page looks for games.
+    public int DaysAhead { get; set; } = 7;
+
+    // ESPN is asked again for a league at most this often; every device and every
+    // refresh in between gets the cached list.
+    public int CacheMinutes { get; set; } = 5;
+}
+
+// A league the Sports page can show. Path is ESPN's "sport/league" part of the URL.
+// Keep in step with LEAGUES in web/src/sports.ts.
+public record SportsLeague(string Key, string Name, string Path);
+
+public record SportsTeam(
+    string Abbreviation, // "PHX"
+    string Location, // "Phoenix"
+    string Name, // "Suns"
+    string DisplayName, // "Phoenix Suns"
+    string? Logo,
+    string? Score); // null before the game starts
+
+public record SportsGame(
+    string Id,
+    string League, // SportsLeague.Key
+    DateTimeOffset Start,
+    string State, // "pre" (upcoming) or "in" (live)
+    string Detail, // ESPN's short status: "Sun, December 7th at 1:00 PM EST", "Q3 4:12"
+    SportsTeam Away,
+    SportsTeam Home,
+    IReadOnlyList<string> Broadcasts, // "Peacock", "NBC", "Prime Video"
+    string? EspnUrl); // the game's page on espn.com
+
+public record SportsGames(
+    IReadOnlyList<SportsGame> Games, // soonest first
+    IReadOnlyList<string> FailedLeagues); // leagues ESPN didn't answer for; shown from cache if there is one
+
+// Upcoming and live games from ESPN's public scoreboard feed (no key needed). Not a
+// poller source: each device picks its own leagues, so the Sports page asks for the
+// ones it wants, and a per-league cache keeps that to one ESPN call every few minutes.
+public class SportsConnector(
+    IHttpClientFactory httpFactory,
+    IOptions<SportsOptions> options,
+    TimeProvider time,
+    ILogger<SportsConnector>? logger = null)
+{
+    public const string HttpClientName = "espn";
+    public const string BaseUrl = "https://site.api.espn.com/";
+
+    public static readonly IReadOnlyList<SportsLeague> Leagues =
+    [
+        new("nfl", "NFL", "football/nfl"),
+        new("nba", "NBA", "basketball/nba"),
+        new("nhl", "NHL", "hockey/nhl"),
+        new("mlb", "MLB", "baseball/mlb"),
+        new("wnba", "WNBA", "basketball/wnba"),
+        new("ncaaf", "College football", "football/college-football"),
+        new("ncaam", "College basketball", "basketball/mens-college-basketball"),
+        new("mls", "MLS", "soccer/usa.1"),
+        new("epl", "Premier League", "soccer/eng.1"),
+        new("ucl", "Champions League", "soccer/uefa.champions"),
+    ];
+
+    public static SportsLeague? Find(string key) =>
+        Leagues.FirstOrDefault(l => string.Equals(l.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    private readonly ConcurrentDictionary<string, (DateTimeOffset FetchedAt, IReadOnlyList<SportsGame> Games)> _cache = new();
+
+    public async Task<SportsGames> GetGamesAsync(IReadOnlyList<SportsLeague> leagues, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var results = await Task.WhenAll(leagues.Select(league => FetchLeagueAsync(league, now, ct)));
+
+        var games = results
+            .SelectMany(r => r.Games)
+            // Finished games drop off; one ESPN still calls "pre" hours after its start
+            // (postponed, or the feed is behind) drops off too.
+            .Where(g => g.State == "in" || (g.State == "pre" && g.Start > now.AddHours(-3)))
+            .Where(g => g.Start <= now.AddDays(options.Value.DaysAhead))
+            .OrderBy(g => g.Start)
+            .ThenBy(g => g.League)
+            .ToList();
+        return new SportsGames(games, results.Where(r => r.Failed).Select(r => r.League.Name).ToList());
+    }
+
+    private async Task<(SportsLeague League, IReadOnlyList<SportsGame> Games, bool Failed)> FetchLeagueAsync(
+        SportsLeague league, DateTimeOffset now, CancellationToken ct)
+    {
+        if (_cache.TryGetValue(league.Key, out var cached) && now - cached.FetchedAt < TimeSpan.FromMinutes(options.Value.CacheMinutes))
+        {
+            return (league, cached.Games, false);
+        }
+
+        // From yesterday (UTC), so tonight's US games, which are "tomorrow" in UTC, and
+        // anything live right now are included.
+        var from = now.AddDays(-1).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var to = now.AddDays(options.Value.DaysAhead).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var url = $"apis/site/v2/sports/{league.Path}/scoreboard?dates={from}-{to}&limit=300";
+        try
+        {
+            var json = await httpFactory.CreateClient(HttpClientName).GetStringAsync(url, ct);
+            var games = Parse(json, league.Key);
+            _cache[league.Key] = (now, games);
+            return (league, games, false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger?.LogInformation("ESPN scoreboard for {League} failed: {Message}", league.Name, ex.Message);
+            // Keep showing the last list we had, marked as failed so the page can say so.
+            return (league, cached.Games ?? [], true);
+        }
+    }
+
+    // ESPN's scoreboard JSON -> games. Anything missing the basics (id, start, both
+    // teams) is skipped rather than failing the whole league.
+    public static IReadOnlyList<SportsGame> Parse(string json, string league)
+    {
+        var games = new List<SportsGame>();
+        if (JsonNode.Parse(json) is not JsonObject root) return games;
+
+        foreach (var ev in Objects(root["events"]))
+        {
+            var competition = Objects(ev["competitions"]).FirstOrDefault();
+            var competitors = Objects(competition?["competitors"]).ToList();
+            var home = Team(competitors.FirstOrDefault(c => Text(c["homeAway"]) == "home"));
+            var away = Team(competitors.FirstOrDefault(c => Text(c["homeAway"]) == "away"));
+            var id = Text(ev["id"]);
+            if (id is null || home is null || away is null) continue;
+            if (!DateTimeOffset.TryParse(Text(ev["date"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start)) continue;
+
+            var status = (ev["status"] as JsonObject)?["type"] as JsonObject;
+            games.Add(new SportsGame(
+                Id: id,
+                League: league,
+                Start: start,
+                State: Text(status?["state"]) ?? "pre",
+                Detail: Text(status?["shortDetail"]) ?? "",
+                Away: away,
+                Home: home,
+                Broadcasts: Broadcasts(competition),
+                EspnUrl: Objects(ev["links"]).Select(l => WebUrl(Text(l["href"]))).FirstOrDefault(u => u is not null)));
+        }
+        return games;
+    }
+
+    private static SportsTeam? Team(JsonObject? competitor)
+    {
+        if (competitor?["team"] is not JsonObject team) return null;
+        var abbreviation = Text(team["abbreviation"]);
+        var displayName = Text(team["displayName"]);
+        if (abbreviation is null || displayName is null) return null;
+        return new SportsTeam(
+            Abbreviation: abbreviation,
+            Location: Text(team["location"]) ?? displayName,
+            Name: Text(team["name"]) ?? Text(team["shortDisplayName"]) ?? displayName,
+            DisplayName: displayName,
+            Logo: WebUrl(Text(team["logo"])),
+            Score: Text(competitor["score"]));
+    }
+
+    // TV and streaming names, from both of ESPN's lists, without repeats:
+    // broadcasts[].names[] ("Prime Video") and geoBroadcasts[].media.shortName.
+    private static IReadOnlyList<string> Broadcasts(JsonObject? competition)
+    {
+        var names = new List<string>();
+        foreach (var broadcast in Objects(competition?["broadcasts"]))
+        {
+            if (broadcast["names"] is JsonArray list)
+            {
+                names.AddRange(list.Select(Text).OfType<string>());
+            }
+        }
+        foreach (var geo in Objects(competition?["geoBroadcasts"]))
+        {
+            if (Text((geo["media"] as JsonObject)?["shortName"]) is { } name) names.Add(name);
+        }
+        return names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static IEnumerable<JsonObject> Objects(JsonNode? node) =>
+        node is JsonArray array ? array.OfType<JsonObject>() : Enumerable.Empty<JsonObject>();
+
+    // Strings only (ESPN sends ids and scores as strings); blank counts as missing.
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)
+            ? text.Trim()
+            : null;
+
+    // Only http(s): these end up in <img src> and <a href> in the browser.
+    private static string? WebUrl(string? raw) =>
+        Uri.TryCreate(raw, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri.ToString()
+            : null;
+}

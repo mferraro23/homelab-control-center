@@ -28,6 +28,8 @@ builder.Services.Configure<PiHoleOptions>(builder.Configuration.GetSection(PiHol
 builder.Services.Configure<UptimeKumaOptions>(builder.Configuration.GetSection(UptimeKumaOptions.Section));
 builder.Services.Configure<HomeAssistantOptions>(builder.Configuration.GetSection(HomeAssistantOptions.Section));
 builder.Services.Configure<NewsOptions>(builder.Configuration.GetSection(NewsOptions.Section));
+builder.Services.Configure<SportsNewsOptions>(builder.Configuration.GetSection(SportsNewsOptions.Section));
+builder.Services.Configure<SportsOptions>(builder.Configuration.GetSection(SportsOptions.Section));
 
 // One named HttpClient per source, from IHttpClientFactory, which reuses connections
 // safely. Each gets its base address from its options.
@@ -50,6 +52,16 @@ builder.Services.AddHttpClient(NewsConnector.HttpClientName, http =>
     http.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-control-center/1.0");
 });
 
+// ESPN's scoreboard for the Sports page. Asked on demand (see /api/sports/games), not polled.
+builder.Services.AddHttpClient(SportsConnector.HttpClientName, http =>
+{
+    http.BaseAddress = new Uri(SportsConnector.BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(8);
+    http.MaxResponseContentBufferSize = 8 * 1024 * 1024; // a week of college football is big
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-control-center/1.0");
+});
+builder.Services.AddSingleton<SportsConnector>();
+
 // Every source the poller reads. Adding one = one class + one line here.
 builder.Services.AddSingleton<IDataSource, ClusterSource>();
 // Pi-hole too: its controls (pause, allow/deny, update blocklists) use the same
@@ -65,6 +77,8 @@ builder.Services.AddSingleton<IDataSource>(sp => sp.GetRequiredService<HomeAssis
 builder.Services.AddSingleton<IDataSource, WeatherConnector>();
 // Tech and AI headlines for the board, from public RSS feeds (News:Enabled to turn off).
 builder.Services.AddSingleton<IDataSource, NewsConnector>();
+// Sports headlines for the Sports page's left column (same code, ESPN and CBS Sports feeds).
+builder.Services.AddSingleton<IDataSource, SportsNewsConnector>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SnapshotStore>();
@@ -140,6 +154,33 @@ app.MapHomeCommands();
 app.MapMediaEndpoints();
 app.MapSunLights();
 app.MapPiHoleCommands();
+
+// Upcoming and live games for the Sports page: GET /api/sports/games?leagues=nfl,nba
+// Read-only and public data, so no sign-in, like the rest of the viewing endpoints.
+app.MapGet("/api/sports/games", async (string? leagues, SportsConnector sports, CancellationToken ct) =>
+{
+    var keys = (leagues ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var unknown = keys.Where(k => SportsConnector.Find(k) is null).ToList();
+    if (unknown.Count > 0)
+    {
+        return Results.Problem(
+            detail: $"Unknown league: {string.Join(", ", unknown)}. Use any of: {string.Join(", ", SportsConnector.Leagues.Select(l => l.Key))}.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Unknown league");
+    }
+
+    try
+    {
+        return Results.Ok(await sports.GetGamesAsync(keys.Select(k => SportsConnector.Find(k)!).ToList(), ct));
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+        return Results.Empty; // the browser went away
+    }
+});
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;

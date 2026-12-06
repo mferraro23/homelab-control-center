@@ -9,6 +9,7 @@ import HomePage from './views/HomePage'
 import MusicPage from './views/MusicPage'
 import PiHolePage from './views/PiHolePage'
 import SettingsPage from './views/SettingsPage'
+import SportsPage from './views/SportsPage'
 import StatusBoard from './views/StatusBoard'
 import UptimePage from './views/UptimePage'
 import { type UptimeSummary } from './types/Snapshot'
@@ -19,6 +20,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'
 import './App.css'
 import './pihole.css'
+import './sports.css'
 
 function App() {
   const { settings, effectiveLayout, layoutLockedByUrl, update, reset } = useSettings()
@@ -42,6 +44,7 @@ function App() {
   const home = fromSource(snapshot.home, connectionError)
   const weather = fromSource(snapshot.weather, connectionError)
   const news = fromSource(snapshot.news, connectionError)
+  const sportsNews = fromSource(snapshot.sportsNews, connectionError)
   const wakeLockHeld = useWakeLock(settings.keepAwake)
   const auth = useAuth()
   // Red counts in the sidebar: nodes that aren't Ready, monitors that are down.
@@ -84,6 +87,7 @@ function App() {
         home={home}
         weather={weather}
         news={news}
+        sportsNews={sportsNews}
         auth={auth}
         settings={settings}
         update={update}
@@ -111,6 +115,7 @@ function App() {
       {route === 'music' && (
         <MusicPage health={health} home={home} auth={auth} settings={settings} update={update} />
       )}
+      {route === 'sports' && <SportsPage news={sportsNews} settings={settings} update={update} />}
       {route === 'cluster' && <ClusterPage health={health} nodes={nodes} />}
     </AdminShell>
   )
@@ -159,6 +164,7 @@ const ROUTES: Record<string, Page> = {
   '#/uptime': 'uptime',
   '#/home': 'home',
   '#/music': 'music',
+  '#/sports': 'sports',
 }
 
 // A handful of pages don't need a router library: the part of the URL after "#"

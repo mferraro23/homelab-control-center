@@ -6,7 +6,7 @@ import { type NewsItem } from '../types/Snapshot'
 // them). It takes whatever height is left; headlines that don't fit are cut off at the
 // bottom, like the alerts, rather than making the column scroll. Tapping one opens the
 // story in a new tab, so the board stays where it was.
-function BoardNews({ items }: { items: NewsItem[] }) {
+function BoardNews({ items, title = 'Tech news' }: { items: NewsItem[]; title?: string }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000)
@@ -16,7 +16,7 @@ function BoardNews({ items }: { items: NewsItem[] }) {
   return (
     <section className="board-news" aria-labelledby="news-heading">
       <h2 id="news-heading" className="eyebrow">
-        Tech news
+        {title}
       </h2>
       <ul>
         {items.map((item) => (

@@ -32,7 +32,7 @@ export type Settings = {
   streamSites: StreamSite[]
 }
 
-export type BoardTab = 'home' | 'music' | 'nodes' | 'pihole' | 'uptime'
+export type BoardTab = 'home' | 'music' | 'sports' | 'nodes' | 'pihole' | 'uptime'
 
 export type NavPage = 'home' | 'music' | 'sports' | 'cluster' | 'uptime' | 'pihole'
 
@@ -174,7 +174,7 @@ export function useSettings() {
 
 // The tab the board was left on; anything unknown opens Home.
 function boardTabFrom(saved: unknown): BoardTab {
-  return (['home', 'music', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
+  return (['home', 'music', 'sports', 'nodes', 'pihole', 'uptime'] as unknown[]).includes(saved)
     ? (saved as BoardTab)
     : DEFAULT_SETTINGS.boardTab
 }

@@ -3,18 +3,8 @@ import { SourceMessage } from '../components/SourceStatus'
 import { shortAge } from '../format'
 import { type Polled } from '../live'
 import { type Settings } from '../settings'
-import {
-  LEAGUES,
-  type LeagueKey,
-  type SportsGame,
-  type SportsTeam,
-  type StreamSite,
-  gameLink,
-  leagueLabel,
-  localDate,
-  sitesCarrying,
-  useGames,
-} from '../sports'
+import { GameRow } from '../components/SportsGames'
+import { LEAGUES, type LeagueKey, dayLabel, groupByDay, useGames } from '../sports'
 import { type NewsSummary } from '../types/Snapshot'
 
 type Props = {
@@ -108,108 +98,6 @@ function SportsPage({ news, settings, update }: Props) {
   )
 }
 
-function GameRow({
-  game,
-  clock,
-  sites,
-  open,
-  onToggle,
-}: {
-  game: SportsGame
-  clock: Settings['clock']
-  sites: StreamSite[]
-  open: boolean
-  onToggle: () => void
-}) {
-  const live = game.state === 'in'
-  const panelId = `watch-${game.league}-${game.id}`
-  return (
-    <li className={`game ${open ? 'is-open' : ''}`}>
-      <button type="button" className="game-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-        <span className={`game-time num ${live ? 'is-live' : ''}`}>
-          {live ? (
-            <>
-              <span className="live-dot" aria-hidden="true" />
-              {game.detail || 'Live'}
-            </>
-          ) : (
-            formatClock(game.start, clock)
-          )}
-        </span>
-        <span className="game-teams">
-          <TeamLine team={game.away} live={live} />
-          <TeamLine team={game.home} live={live} home />
-        </span>
-        <span className="game-meta">
-          <span className="page-tag tag-neutral">{leagueLabel(game.league)}</span>
-          {game.broadcasts.length > 0 && <span className="game-tv">{game.broadcasts.join(' · ')}</span>}
-        </span>
-      </button>
-      {open && <WatchPanel id={panelId} game={game} sites={sites} />}
-    </li>
-  )
-}
-
-function TeamLine({ team, live, home = false }: { team: SportsTeam; live: boolean; home?: boolean }) {
-  return (
-    <span className="team-line">
-      {team.logo ? <img className="team-logo" src={team.logo} alt="" loading="lazy" /> : <span className="team-logo" />}
-      <span className="team-name">
-        {home && <span className="team-at">@ </span>}
-        {team.displayName}
-      </span>
-      {live && team.score !== null && <span className="team-score num">{team.score}</span>}
-    </span>
-  )
-}
-
-// The streaming options for one game: every site from Settings, the ones ESPN says
-// carry it first. Links open in a new tab; on a phone, a site with an app usually
-// opens the app, which has the cast button.
-function WatchPanel({ id, game, sites }: { id: string; game: SportsGame; sites: StreamSite[] }) {
-  const carrying = sitesCarrying(sites, game)
-  const ordered = [...sites].sort((a, b) => Number(carrying.has(b.id)) - Number(carrying.has(a.id)))
-
-  return (
-    <div id={id} className="watch-panel">
-      {sites.length === 0 ? (
-        <p className="hint">
-          No streaming sites yet. <a href="#/settings">Add them in Settings → Sports</a>.
-        </p>
-      ) : (
-        <ul className="watch-list">
-          {ordered.map((site) => {
-            const url = gameLink(site, game)
-            return (
-              <li key={site.id} className="watch-option">
-                <span className="watch-name">
-                  {site.name || 'Unnamed site'}
-                  {carrying.has(site.id) && <span className="page-tag tag-mint">Airing here</span>}
-                </span>
-                {url ? (
-                  <>
-                    <code className="watch-url">{url}</code>
-                    <a className="button watch-open" href={url} target="_blank" rel="noopener noreferrer">
-                      Watch
-                    </a>
-                  </>
-                ) : (
-                  <span className="text-warn">Check this site&apos;s address in Settings.</span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {game.espnUrl && (
-        <a className="watch-espn" href={game.espnUrl} target="_blank" rel="noopener noreferrer">
-          Game page on ESPN
-        </a>
-      )}
-    </div>
-  )
-}
-
 // Headlines from ESPN and CBS Sports (SportsNewsConnector), newest first.
 function SportsNews({ news }: { news: Polled<NewsSummary> }) {
   const [now, setNow] = useState(() => new Date())
@@ -240,30 +128,6 @@ function SportsNews({ news }: { news: Polled<NewsSummary> }) {
       </ul>
     </aside>
   )
-}
-
-function groupByDay(games: SportsGame[]): { day: string; games: SportsGame[] }[] {
-  const days = new Map<string, SportsGame[]>()
-  for (const game of games) {
-    const day = localDate(game.start)
-    days.set(day, [...(days.get(day) ?? []), game])
-  }
-  return [...days].map(([day, list]) => ({ day, games: list }))
-}
-
-// "Today", "Tomorrow", then "Tue, Dec 8".
-function dayLabel(day: string): string {
-  const today = localDate(new Date().toISOString())
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  if (day === today) return 'Today'
-  if (day === localDate(tomorrow.toISOString())) return 'Tomorrow'
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
-}
-
-function formatClock(iso: string, clock: Settings['clock']): string {
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clock === '12h' })
 }
 
 export default SportsPage

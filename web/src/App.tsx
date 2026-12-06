@@ -87,6 +87,7 @@ function App() {
         home={home}
         weather={weather}
         news={news}
+        sportsNews={sportsNews}
         auth={auth}
         settings={settings}
         update={update}

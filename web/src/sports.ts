@@ -137,6 +137,31 @@ export function sitesCarrying(sites: StreamSite[], game: SportsGame): Set<string
   )
 }
 
+// For the game lists on the Sports page and the board.
+export function groupByDay(games: SportsGame[]): { day: string; games: SportsGame[] }[] {
+  const days = new Map<string, SportsGame[]>()
+  for (const game of games) {
+    const day = localDate(game.start)
+    days.set(day, [...(days.get(day) ?? []), game])
+  }
+  return [...days].map(([day, list]) => ({ day, games: list }))
+}
+
+// "Today", "Tomorrow", then "Tue, Dec 8".
+export function dayLabel(day: string): string {
+  const today = localDate(new Date().toISOString())
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  if (day === today) return 'Today'
+  if (day === localDate(tomorrow.toISOString())) return 'Tomorrow'
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+export function formatClock(iso: string, clock: '12h' | '24h'): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clock === '12h' })
+}
+
 // A made-up game for the Settings preview: Knicks at Suns, tonight at 7:30.
 export function sampleGame(): SportsGame {
   const start = new Date()

@@ -1,5 +1,6 @@
 import { type Auth } from '../auth'
 import BoardNews from '../components/BoardNews'
+import BoardSports from '../components/BoardSports'
 import BoardWeather from '../components/BoardWeather'
 import Clock from '../components/Clock'
 import NightScreen from '../components/NightScreen'
@@ -47,6 +48,7 @@ type Props = {
   home: Polled<HomeSummary>
   weather: Polled<WeatherSummary>
   news: Polled<NewsSummary>
+  sportsNews: Polled<NewsSummary>
   auth: Auth
   settings: Settings
   update: (changes: Partial<Settings>) => void
@@ -56,6 +58,7 @@ type Props = {
 const TABS: { tab: BoardTab; label: string; icon: Page }[] = [
   { tab: 'home', label: 'Home', icon: 'home' },
   { tab: 'music', label: 'Music', icon: 'music' },
+  { tab: 'sports', label: 'Sports', icon: 'sports' },
   { tab: 'nodes', label: 'Nodes', icon: 'cluster' },
   { tab: 'pihole', label: 'Pi-hole', icon: 'pihole' },
   { tab: 'uptime', label: 'Uptime', icon: 'uptime' },
@@ -65,10 +68,11 @@ const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed
 
 // Layout C: for a wall-mounted tablet. The left column is readable from across
 // the room (clock, totals, what needs attention). The right has big tabs: Home
-// (lights by room), Music (now playing + Music Assistant), Nodes, Pi-hole and Uptime. The tablet remembers
+// (lights by room), Music (now playing + Music Assistant), Sports (games, with links
+// to cast), Nodes, Pi-hole and Uptime. The tablet remembers
 // which tab it was on. Switches and playback need the same sign-in as elsewhere
 // (Settings → Controls), once per device.
-function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth, settings, update }: Props) {
+function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, sportsNews, auth, settings, update }: Props) {
   const clock = settings.clock
   const tab = settings.boardTab
   const canControl = auth.controlsEnabled && auth.signedIn
@@ -206,7 +210,10 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
           </section>
         )}
 
-        {news.data && news.data.items.length > 0 && <BoardNews items={news.data.items} />}
+        {/* On the Sports tab the left column shows sports headlines instead of tech news. */}
+        {tab === 'sports'
+          ? sportsNews.data && sportsNews.data.items.length > 0 && <BoardNews items={sportsNews.data.items} title="Sports news" />
+          : news.data && news.data.items.length > 0 && <BoardNews items={news.data.items} />}
 
         <div className="board-foot">
           <a className="board-settings" href="#/settings">
@@ -297,6 +304,7 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, auth,
           </>
         )}
 
+        {tab === 'sports' && <BoardSports settings={settings} update={update} />}
         {tab === 'pihole' && <BoardPiHole pihole={pihole} auth={auth} />}
         {tab === 'uptime' && <BoardUptime uptime={uptime} />}
 

@@ -153,10 +153,10 @@ public class SportsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await connector.GetGamesAsync([nba], ct);
         down = true;
         time.Advance(TimeSpan.FromMinutes(10));
-        var result = await connector.GetGamesAsync([nba, SportsConnector.Find("nhl")!], ct);
+        var result = await connector.GetGamesAsync([nba, SportsConnector.Find("mlb")!], ct);
 
         Assert.Equal(["401", "402"], result.Games.Select(g => g.Id));
-        Assert.Equal(["NBA", "NHL"], result.FailedLeagues);
+        Assert.Equal(["NBA", "MLB"], result.FailedLeagues);
     }
 
     [Fact]

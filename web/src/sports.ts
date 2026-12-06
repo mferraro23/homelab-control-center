@@ -5,13 +5,10 @@ import { useEffect, useState } from 'react'
 export const LEAGUES = [
   { key: 'nfl', label: 'NFL' },
   { key: 'nba', label: 'NBA' },
-  { key: 'nhl', label: 'NHL' },
   { key: 'mlb', label: 'MLB' },
-  { key: 'wnba', label: 'WNBA' },
-  { key: 'ncaaf', label: 'College football' },
-  { key: 'ncaam', label: 'College basketball' },
   { key: 'mls', label: 'MLS' },
   { key: 'epl', label: 'Premier League' },
+  { key: 'laliga', label: 'La Liga' },
   { key: 'ucl', label: 'Champions League' },
 ] as const
 

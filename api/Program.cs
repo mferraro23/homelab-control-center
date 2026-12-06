@@ -57,7 +57,7 @@ builder.Services.AddHttpClient(SportsConnector.HttpClientName, http =>
 {
     http.BaseAddress = new Uri(SportsConnector.BaseUrl);
     http.Timeout = TimeSpan.FromSeconds(8);
-    http.MaxResponseContentBufferSize = 8 * 1024 * 1024; // a week of college football is big
+    http.MaxResponseContentBufferSize = 8 * 1024 * 1024;
     http.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-control-center/1.0");
 });
 builder.Services.AddSingleton<SportsConnector>();

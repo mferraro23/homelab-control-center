@@ -61,13 +61,10 @@ public class SportsConnector(
     [
         new("nfl", "NFL", "football/nfl"),
         new("nba", "NBA", "basketball/nba"),
-        new("nhl", "NHL", "hockey/nhl"),
         new("mlb", "MLB", "baseball/mlb"),
-        new("wnba", "WNBA", "basketball/wnba"),
-        new("ncaaf", "College football", "football/college-football"),
-        new("ncaam", "College basketball", "basketball/mens-college-basketball"),
         new("mls", "MLS", "soccer/usa.1"),
         new("epl", "Premier League", "soccer/eng.1"),
+        new("laliga", "La Liga", "soccer/esp.1"),
         new("ucl", "Champions League", "soccer/uefa.champions"),
     ];
 

@@ -82,6 +82,7 @@ function App() {
         nodes={nodes}
         pihole={pihole}
         uptime={uptime}
+        allUptime={allUptime}
         home={home}
         weather={weather}
         news={news}

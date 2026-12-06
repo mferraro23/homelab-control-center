@@ -1,6 +1,10 @@
 import { type Auth } from '../auth'
 import BoardNews from '../components/BoardNews'
 import BoardSports from '../components/BoardSports'
+import { DeviceExtras, SunLightsSettings } from '../components/HomeSettings'
+import MonitorSettings from '../components/MonitorSettings'
+import MusicSettings from '../components/MusicSettings'
+import PageSettings from '../components/PageSettings'
 import BoardWeather from '../components/BoardWeather'
 import Clock from '../components/Clock'
 import NightScreen from '../components/NightScreen'
@@ -45,6 +49,7 @@ type Props = {
   nodes: Polled<NodeSummary[]>
   pihole: Polled<PiHoleSummary>
   uptime: Polled<UptimeSummary>
+  allUptime: Polled<UptimeSummary> // including monitors hidden on this device, for Uptime settings
   home: Polled<HomeSummary>
   weather: Polled<WeatherSummary>
   news: Polled<NewsSummary>
@@ -72,7 +77,7 @@ const pct = (value: number | null) => (value === null ? 'n/a' : `${value.toFixed
 // to cast), Nodes, Pi-hole and Uptime. The tablet remembers
 // which tab it was on. Switches and playback need the same sign-in as elsewhere
 // (Settings → Controls), once per device.
-function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, sportsNews, auth, settings, update }: Props) {
+function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, news, sportsNews, auth, settings, update }: Props) {
   const clock = settings.clock
   const tab = settings.boardTab
   const canControl = auth.controlsEnabled && auth.signedIn
@@ -280,6 +285,13 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, sport
               </div>
             )}
             {rooms.length > 0 && <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />}
+            {/* The same settings as the Home page's: the board can't open that page. */}
+            {home.data && (
+              <PageSettings title="Home settings">
+                <SunLightsSettings home={home} auth={auth} clock={clock} />
+                <DeviceExtras home={home} auth={auth} />
+              </PageSettings>
+            )}
           </>
         )}
 
@@ -301,12 +313,16 @@ function StatusBoard({ health, nodes, pihole, uptime, home, weather, news, sport
             ) : (
               home.data && <p className="empty">No Music Assistant players.</p>
             )}
+            {/* Always there, like on the Music page: the address may be why nothing shows. */}
+            <PageSettings title="Music settings">
+              <MusicSettings url={settings.musicAssistantUrl} update={update} />
+            </PageSettings>
           </>
         )}
 
         {tab === 'sports' && <BoardSports settings={settings} update={update} />}
         {tab === 'pihole' && <BoardPiHole pihole={pihole} auth={auth} />}
-        {tab === 'uptime' && <BoardUptime uptime={uptime} />}
+        {tab === 'uptime' && <BoardUptime uptime={uptime} allUptime={allUptime} hidden={settings.hiddenMonitors} update={update} />}
 
         {tab === 'nodes' && (
         <>
@@ -346,16 +362,29 @@ function BoardPiHole({ pihole, auth }: { pihole: Polled<PiHoleSummary>; auth: Au
 // Uptime tab: every Uptime Kuma monitor as a row with its recent checks and
 // response times. A down monitor turns orange and says why.
 // The "N of M up" count and the update time are in the tab bar.
-function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
+function BoardUptime({
+  uptime,
+  allUptime,
+  hidden,
+  update,
+}: {
+  uptime: Polled<UptimeSummary>
+  allUptime: Polled<UptimeSummary>
+  hidden: number[]
+  update: (changes: Partial<Settings>) => void
+}) {
   const monitors = uptime.data?.monitors ?? []
   return (
     <section className="section-uptime">
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {!uptime.configured && <p className="empty">Uptime Kuma isn't set up on the API.</p>}
       {uptime.data && monitors.length === 0 && (
-        <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them under Uptime settings on the Uptime page.</p>
+        <p className="empty">No monitors to show. Add some to the Kuma status page, or unhide them under Uptime settings below.</p>
       )}
       {monitors.length > 0 && <UptimeList monitors={monitors} asOf={uptime.updatedAt} />}
+      <PageSettings title={hidden.length > 0 ? `Uptime settings · ${hidden.length} hidden` : 'Uptime settings'}>
+        <MonitorSettings uptime={allUptime} hidden={hidden} update={update} />
+      </PageSettings>
     </section>
   )
 }

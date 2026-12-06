@@ -320,7 +320,7 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
           </>
         )}
 
-        {tab === 'sports' && <BoardSports settings={settings} update={update} />}
+        {tab === 'sports' && <BoardSports settings={settings} update={update} home={home.data} auth={auth} />}
         {tab === 'pihole' && <BoardPiHole pihole={pihole} auth={auth} />}
         {tab === 'uptime' && <BoardUptime uptime={uptime} allUptime={allUptime} hidden={settings.hiddenMonitors} update={update} />}
 

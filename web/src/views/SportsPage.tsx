@@ -4,13 +4,18 @@ import { shortAge } from '../format'
 import { type Polled } from '../live'
 import { type Settings } from '../settings'
 import { GameRow } from '../components/SportsGames'
+import { PlayOnTvSettings } from '../components/PlayOnTv'
 import StreamSites from '../components/StreamSites'
+import { type Auth } from '../auth'
+import { type HomeSummary } from '../types/Snapshot'
 import TeamCodes from '../components/TeamCodes'
-import { LEAGUES, type LeagueKey, dayLabel, groupByDay, useGames } from '../sports'
+import { LEAGUES, type LeagueKey, dayLabel, groupByDay, tvTargetFrom, useGames } from '../sports'
 import { type NewsSummary } from '../types/Snapshot'
 
 type Props = {
   news: Polled<NewsSummary>
+  home: Polled<HomeSummary> // its media players, for Play on TV
+  auth: Auth
   settings: Settings
   update: (changes: Partial<Settings>) => void
 }
@@ -19,7 +24,8 @@ type Props = {
 // leagues this device follows. Tapping a game opens its links on the streaming
 // sites from Settings, and casting happens from there (the site's or app's own
 // cast button).
-function SportsPage({ news, settings, update }: Props) {
+function SportsPage({ news, home, auth, settings, update }: Props) {
+  const tv = tvTargetFrom(settings, auth)
   // #/sports/setup shows the Setup view (streaming sites, league and team codes) in
   // place of the games: same page, so the headlines stay, and Back returns to the
   // games. #/sports/teams is the old address for it.
@@ -62,6 +68,7 @@ function SportsPage({ news, settings, update }: Props) {
         {showSetup ? (
           <div className="sports-setup">
             <StreamSites sites={settings.streamSites} codes={settings.teamCodes} update={update} />
+            <PlayOnTvSettings home={home.data} settings={settings} update={update} />
             <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
           </div>
         ) : (
@@ -105,6 +112,7 @@ function SportsPage({ news, settings, update }: Props) {
                     clock={settings.clock}
                     sites={settings.streamSites}
                 codes={settings.teamCodes}
+                tv={tv}
                     open={openId === `${game.league}-${game.id}`}
                     onToggle={() =>
                       setOpenId((current) => (current === `${game.league}-${game.id}` ? null : `${game.league}-${game.id}`))

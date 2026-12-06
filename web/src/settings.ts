@@ -32,6 +32,10 @@ export type Settings = {
   streamSites: StreamSite[]
   // Your codes for teams whose ESPN abbreviation is wrong for your sites' links.
   teamCodes: TeamCodes
+  // Play on TV: the Home Assistant media player (an Android/Fire TV) that opens game
+  // links, and its browser app ('' = Silk, the Fire TV's own).
+  tvPlayer: string | null
+  tvBrowser: string
 }
 
 export type BoardTab = 'home' | 'music' | 'sports' | 'nodes' | 'pihole' | 'uptime'
@@ -76,6 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sportsLeagues: DEFAULT_LEAGUES,
   streamSites: [],
   teamCodes: {},
+  tvPlayer: null,
+  tvBrowser: '',
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -125,6 +131,8 @@ function load(): Settings {
       : DEFAULT_SETTINGS.sportsLeagues,
     streamSites: streamSitesFrom(saved.streamSites),
     teamCodes: teamCodesFrom(saved.teamCodes),
+    tvPlayer: typeof saved.tvPlayer === 'string' && /^media_player\.[a-z0-9_]+$/.test(saved.tvPlayer) ? saved.tvPlayer : null,
+    tvBrowser: typeof saved.tvBrowser === 'string' ? saved.tvBrowser : '',
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)

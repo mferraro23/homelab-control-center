@@ -69,6 +69,10 @@ public record MediaState(
 // A media command from the Music page.
 public record MediaCommand(string Action, int? Volume);
 
+// "Play on TV" from the Sports page: open a link in a browser app on an Android or
+// Fire TV that Home Assistant controls through its Android Debug Bridge integration.
+public record OpenUrlCommand(string Url, string? App);
+
 // What a light can do, and its current setting. HA reports capabilities as "color
 // modes": "rgb"/"hs"/"xy" (any color), "color_temp" (shades of white),
 // "brightness" (dimmable only), "onoff" (neither).
@@ -172,6 +176,50 @@ public class HomeAssistantConnector(
     // forget": a scene has no off, and a script finishes by itself.
     public Task<bool> ActivateAsync(string entityId, CancellationToken ct) =>
         CanActivate(entityId) ? CallServiceAsync(entityId.Split('.')[0], "turn_on", entityId, ct) : Task.FromResult(false);
+
+    // Fire TV's own browser (Silk); another browser app can be sent instead.
+    public const string DefaultTvBrowser = "com.amazon.cloud9";
+
+    // Why a link can't be opened on the TV, or null if it's fine. The link ends up
+    // inside a shell command on the TV (androidtv.adb_command), so it must be a plain
+    // http(s) URL made only of URL characters: no quotes, spaces, $, backticks or
+    // backslashes, which are what could break out of the quotes around it.
+    public static string? ValidateOpenUrl(OpenUrlCommand command)
+    {
+        if (string.IsNullOrWhiteSpace(command.Url) || command.Url.Length > 2000)
+            return "Send a link of up to 2000 characters.";
+        if (!Uri.TryCreate(command.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return "Only http and https links can be opened on the TV.";
+        if (!command.Url.All(IsSafeUrlChar))
+            return "The link has characters that can't be sent to the TV (quotes, spaces or similar).";
+        if (command.App is { } app && !IsPackageName(app))
+            return "The browser app must be an Android package name, like com.amazon.cloud9.";
+        return null;
+    }
+
+    // RFC 3986 characters, minus the single quote that would end the quoting.
+    private static bool IsSafeUrlChar(char c) =>
+        c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9')
+        || "-._~:/?#[]@!*+,;=%&".Contains(c);
+
+    // "com.amazon.cloud9": letters, digits and underscores in dot-separated parts.
+    private static bool IsPackageName(string app) =>
+        app.Length is > 0 and <= 200
+        && app.Split('.') is { Length: >= 2 } parts
+        && parts.All(p => p.Length > 0 && char.IsAsciiLetter(p[0]) && p.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'));
+
+    // The shell command that opens the link in the browser app, for androidtv.adb_command.
+    public static string OpenUrlShellCommand(OpenUrlCommand command) =>
+        $"am start -a android.intent.action.VIEW -d '{command.Url}' {command.App ?? DefaultTvBrowser}";
+
+    // Opens a link in a browser on an Android/Fire TV (androidtv.adb_command). Home
+    // Assistant refuses it if the entity isn't one of its Android TV players.
+    public Task<bool> OpenUrlAsync(string entityId, OpenUrlCommand command, CancellationToken ct)
+    {
+        if (!CanPlayPause(entityId) || ValidateOpenUrl(command) is not null) return Task.FromResult(false);
+        return CallServiceAsync("androidtv", "adb_command", entityId, ct,
+            new Dictionary<string, object> { ["command"] = OpenUrlShellCommand(command) });
+    }
 
     // Sets brightness, color, white or effect (light.turn_on, which also turns it on).
     // Check the command with ValidateLight first.

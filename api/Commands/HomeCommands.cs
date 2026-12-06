@@ -110,6 +110,18 @@ public static class HomeCommands
                     (id, token) => home.MediaAsync(id, command, token), ct))
         .RequireControls();
 
+        // POST /api/home/entities/media_player.fire_tv/open-url  { "url": "https://...", "app": null }
+        // "Play on TV": opens a game's link in the TV's browser, through Home Assistant.
+        app.MapPost("/api/home/entities/{entityId}/open-url", (
+                string entityId, OpenUrlCommand command, HomeAssistantConnector home, DashboardPoller poller,
+                ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+            HomeAssistantConnector.ValidateOpenUrl(command) is { } why
+                ? Task.FromResult(Results.Problem(title: "Can't open that on the TV", detail: why, statusCode: StatusCodes.Status400BadRequest))
+                : RunAsync(entityId, "Opened a link on", home, poller, logger,
+                    home.CanPlayPause, "Links can only be opened on media players",
+                    (id, token) => home.OpenUrlAsync(id, command, token), ct))
+        .RequireControls();
+
         // GET /api/home/entities/media_player.kitchen/artwork?v=<key>
         // Album art, fetched from Home Assistant with the API's token. Viewing needs no
         // sign-in, like the rest of the dashboard. The ?v= key changes with each track,

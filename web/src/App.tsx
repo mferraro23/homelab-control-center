@@ -116,7 +116,7 @@ function App() {
       {route === 'music' && (
         <MusicPage health={health} home={home} auth={auth} settings={settings} update={update} />
       )}
-      {route === 'sports' && <SportsPage news={sportsNews} settings={settings} update={update} />}
+      {route === 'sports' && <SportsPage news={sportsNews} home={home} auth={auth} settings={settings} update={update} />}
       {route === 'cluster' && <ClusterPage health={health} nodes={nodes} />}
     </AdminShell>
   )

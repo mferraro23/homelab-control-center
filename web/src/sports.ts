@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { type Auth } from './auth'
 
 // The leagues the Sports page can show. Keep in step with SportsConnector.Leagues
 // in api/Connectors/SportsConnector.cs (the API rejects keys it doesn't know).
@@ -320,4 +321,14 @@ export function useTeams(leagues: string[]): TeamsState {
   }, [key])
 
   return { data: state.data, error: state.error, loading: state.key !== key }
+}
+
+// Which TV "Play on TV" opens links on (Sports → Setup), and the sign-in it needs.
+export type TvTarget = { entityId: string; app: string | null; auth: Auth }
+
+export function tvTargetFrom(
+  settings: { tvPlayer: string | null; tvBrowser: string },
+  auth: Auth,
+): TvTarget | undefined {
+  return settings.tvPlayer ? { entityId: settings.tvPlayer, app: settings.tvBrowser.trim() || null, auth } : undefined
 }

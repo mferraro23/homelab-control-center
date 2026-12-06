@@ -110,6 +110,54 @@ public class MediaStateTests
     }
 }
 
+public class OpenUrlTests
+{
+    private static HomeAssistantConnector Connector(FakeHttp http) =>
+        new(http.Factory("http://ha.test/"), Options.Create(new HomeAssistantOptions { BaseUrl = "http://ha.test", Token = "t" }));
+
+    [Theory]
+    [InlineData("https://example.tv/watch/pl/2026-12-06/eve-ful", null, true)]
+    [InlineData("http://example.tv/a?b=1&c=2#x", "org.mozilla.tv.firefox", true)]
+    [InlineData("ftp://example.tv/x", null, false)]
+    [InlineData("javascript:alert(1)", null, false)]
+    [InlineData("https://example.tv/x' ; rm -rf /", null, false)] // quote would end the quoting
+    [InlineData("https://example.tv/$(reboot)", null, false)]
+    [InlineData("https://example.tv/a b", null, false)]
+    [InlineData("https://example.tv/x", "com.amazon.cloud9; reboot", false)]
+    [InlineData("https://example.tv/x", "nodots", false)]
+    public void ValidateOpenUrl_OnlyPlainLinksAndPackageNames(string url, string? app, bool ok)
+    {
+        Assert.Equal(ok, HomeAssistantConnector.ValidateOpenUrl(new OpenUrlCommand(url, app)) is null);
+    }
+
+    [Fact]
+    public async Task OpenUrl_CallsAdbCommand_WithTheLinkQuoted()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json("[]"));
+        var ok = await Connector(http).OpenUrlAsync("media_player.fire_tv",
+            new OpenUrlCommand("https://example.tv/pl/2026-12-06/eve-ful", null), TestContext.Current.CancellationToken);
+
+        Assert.True(ok);
+        var request = Assert.Single(http.Requests);
+        Assert.Equal("/api/services/androidtv/adb_command", request.Path);
+        var body = JsonNode.Parse(request.Body!)!.AsObject();
+        Assert.Equal("media_player.fire_tv", (string?)body["entity_id"]);
+        Assert.Equal("am start -a android.intent.action.VIEW -d 'https://example.tv/pl/2026-12-06/eve-ful' com.amazon.cloud9",
+            (string?)body["command"]);
+    }
+
+    [Fact]
+    public async Task OpenUrl_NotAMediaPlayer_SendsNothing()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json("[]"));
+        var ok = await Connector(http).OpenUrlAsync("light.kitchen",
+            new OpenUrlCommand("https://example.tv/x", null), TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Empty(http.Requests);
+    }
+}
+
 public class MediaEndpointTests(ControlsFactory factory) : IClassFixture<ControlsFactory>
 {
     private static HttpRequestMessage Post(string url, object body)

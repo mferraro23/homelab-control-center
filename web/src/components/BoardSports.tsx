@@ -12,8 +12,13 @@ import {
   leagueLabel,
   localDate,
   matchup,
+  tvTargetFrom,
+  type TvTarget,
   useGames,
 } from '../sports'
+import { type Auth } from '../auth'
+import { type HomeSummary } from '../types/Snapshot'
+import { PlayOnTvButton, PlayOnTvSettings } from './PlayOnTv'
 import { GameRow } from './SportsGames'
 import StreamSites from './StreamSites'
 import TeamCodes from './TeamCodes'
@@ -21,12 +26,15 @@ import TeamCodes from './TeamCodes'
 type Props = {
   settings: Settings
   update: (changes: Partial<Settings>) => void
+  home: HomeSummary | null // its media players, for Play on TV
+  auth: Auth
 }
 
 // The board's Sports tab: the Sports page's game list, a size up. On the wall tablet,
 // Watch doesn't play the game on the tablet: it shows the link (big, with a copy
 // button and a QR code) so it can be opened on a phone and cast to the TV from there.
-function BoardSports({ settings, update }: Props) {
+function BoardSports({ settings, update, home, auth }: Props) {
+  const tv = tvTargetFrom(settings, auth)
   const games = useGames(settings.sportsLeagues)
   const list = games.data?.games ?? []
   const [openId, setOpenId] = useState<string | null>(null)
@@ -67,6 +75,7 @@ function BoardSports({ settings, update }: Props) {
       {setup ? (
         <div className="sports-setup">
           <StreamSites sites={settings.streamSites} codes={settings.teamCodes} update={update} />
+          <PlayOnTvSettings home={home} settings={settings} update={update} />
           <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
         </div>
       ) : (
@@ -91,6 +100,7 @@ function BoardSports({ settings, update }: Props) {
                 clock={settings.clock}
                 sites={settings.streamSites}
                 codes={settings.teamCodes}
+                tv={tv}
                 open={openId === keyOf(game)}
                 onToggle={() => setOpenId((c) => (c === keyOf(game) ? null : keyOf(game)))}
                 onWatch={(site, url, g) => setWatching({ site, url, game: g })}
@@ -103,7 +113,7 @@ function BoardSports({ settings, update }: Props) {
       </>
       )}
 
-      {watching && <LinkSheet {...watching} clock={settings.clock} onClose={() => setWatching(null)} />}
+      {watching && <LinkSheet {...watching} clock={settings.clock} tv={tv} onClose={() => setWatching(null)} />}
     </div>
   )
 }
@@ -114,12 +124,14 @@ function LinkSheet({
   url,
   game,
   clock,
+  tv,
   onClose,
 }: {
   site: StreamSite
   url: string
   game: SportsGame
   clock: Settings['clock']
+  tv?: TvTarget
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -171,7 +183,8 @@ function LinkSheet({
           <div className="link-sheet-url">
             <code className="link-url">{url}</code>
             <div className="link-actions">
-              <button type="button" className="button" onClick={() => void copy()}>
+              {tv && <PlayOnTvButton tv={tv} url={url} big />}
+              <button type="button" className={tv ? 'button-quiet' : 'button'} onClick={() => void copy()}>
                 {copied ? 'Copied' : 'Copy link'}
               </button>
               <a className="button-quiet" href={url} target="_blank" rel="noopener noreferrer">

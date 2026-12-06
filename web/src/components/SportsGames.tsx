@@ -1,9 +1,11 @@
 import { type Settings } from '../settings'
+import { PlayOnTvButton } from './PlayOnTv'
 import {
   type SportsGame,
   type SportsTeam,
   type StreamSite,
   type TeamCodes,
+  type TvTarget,
   gameLink,
   leagueLabel,
   formatClock,
@@ -21,11 +23,13 @@ export function GameRow({
   onToggle,
   onWatch,
   codes,
+  tv,
 }: {
   game: SportsGame
   clock: Settings['clock']
   sites: StreamSite[]
   codes: TeamCodes
+  tv?: TvTarget // Play on TV, when a TV is set in Sports → Setup
   open: boolean
   onToggle: () => void
   onWatch?: OnWatch
@@ -54,7 +58,7 @@ export function GameRow({
           {game.broadcasts.length > 0 && <span className="game-tv">{game.broadcasts.join(' · ')}</span>}
         </span>
       </button>
-      {open && <WatchPanel id={panelId} game={game} sites={sites} codes={codes} onWatch={onWatch} />}
+      {open && <WatchPanel id={panelId} game={game} sites={sites} codes={codes} onWatch={onWatch} tv={tv} />}
     </li>
   )
 }
@@ -86,11 +90,13 @@ export function WatchPanel({
   sites,
   codes,
   onWatch,
+  tv,
 }: {
   id: string
   game: SportsGame
   sites: StreamSite[]
   codes: TeamCodes
+  tv?: TvTarget
   onWatch?: OnWatch
 }) {
   const carrying = sitesCarrying(sites, game)
@@ -115,15 +121,18 @@ export function WatchPanel({
                 {url ? (
                   <>
                     <code className="watch-url">{url}</code>
-                    {onWatch ? (
-                      <button type="button" className="button watch-open" onClick={() => onWatch(site, url, game)}>
-                        Watch
-                      </button>
-                    ) : (
-                      <a className="button watch-open" href={url} target="_blank" rel="noopener noreferrer">
-                        Watch
-                      </a>
-                    )}
+                    <span className="watch-actions">
+                      {tv && <PlayOnTvButton tv={tv} url={url} />}
+                      {onWatch ? (
+                        <button type="button" className="button watch-open" onClick={() => onWatch(site, url, game)}>
+                          Watch
+                        </button>
+                      ) : (
+                        <a className="button watch-open" href={url} target="_blank" rel="noopener noreferrer">
+                          Watch
+                        </a>
+                      )}
+                    </span>
                   </>
                 ) : (
                   <span className="text-warn">Check this site&apos;s address in Sports → Setup.</span>

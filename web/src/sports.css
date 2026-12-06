@@ -632,3 +632,59 @@
   padding: 8px 15px;
   font-size: 15px;
 }
+
+/* ---------- Play on TV ---------- */
+
+.watch-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.play-tv {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.play-tv-button {
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
+.play-tv-big {
+  padding: 12px 20px;
+  font-size: 16px;
+}
+
+.play-tv-error {
+  max-width: 260px;
+  font-size: 12px;
+  text-align: right;
+}
+
+.play-tv-signin {
+  color: var(--link);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.play-tv-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 720px;
+  margin-top: 10px;
+}
+
+.play-tv-field {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.link-actions .play-tv {
+  align-items: flex-start;
+}

@@ -93,17 +93,33 @@ public class SportsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Games_LeaveOutFinished_AndAskForTheDateRange()
+    public async Task Games_AskForEachDay_KeepEachGameOnce_AndLeaveOutFinished()
     {
+        // Every day answers with the same scoreboard: each game must still appear once.
         var http = new FakeHttp(_ => FakeHttp.Json(Scoreboard));
 
         var result = await Connector(http).GetGamesAsync([SportsConnector.Find("nba")!], TestContext.Current.CancellationToken);
 
         Assert.Equal(["401", "402"], result.Games.Select(g => g.Id));
         Assert.Empty(result.FailedLeagues);
-        var request = Assert.Single(http.Requests);
-        Assert.Equal("/apis/site/v2/sports/basketball/nba/scoreboard", request.Path);
-        Assert.Contains("dates=20261205-20261213", request.Request.RequestUri!.Query);
+        Assert.All(http.Requests, r => Assert.Equal("/apis/site/v2/sports/basketball/nba/scoreboard", r.Path));
+        // Yesterday through 7 days out, one day per request: ESPN rejects ranges.
+        Assert.Equal(
+            ["20261205", "20261206", "20261207", "20261208", "20261209", "20261210", "20261211", "20261212", "20261213"],
+            http.Requests.Select(r => r.Request.RequestUri!.Query.Replace("?dates=", "")).Order());
+    }
+
+    [Fact]
+    public async Task Games_SomeDaysFailing_StillShowsTheRest()
+    {
+        var http = new FakeHttp(request => request.RequestUri!.Query.Contains("20261206")
+            ? FakeHttp.Json(Scoreboard)
+            : FakeHttp.Status(HttpStatusCode.BadRequest));
+
+        var result = await Connector(http).GetGamesAsync([SportsConnector.Find("epl")!], TestContext.Current.CancellationToken);
+
+        Assert.Equal(["401", "402"], result.Games.Select(g => g.Id));
+        Assert.Empty(result.FailedLeagues);
     }
 
     [Fact]
@@ -132,13 +148,14 @@ public class SportsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var ct = TestContext.Current.CancellationToken;
 
         await connector.GetGamesAsync([nba], ct);
+        var perFetch = http.Requests.Count; // one per day
         time.Advance(TimeSpan.FromMinutes(4));
         await connector.GetGamesAsync([nba], ct);
-        Assert.Single(http.Requests);
+        Assert.Equal(perFetch, http.Requests.Count);
 
         time.Advance(TimeSpan.FromMinutes(2));
         await connector.GetGamesAsync([nba], ct);
-        Assert.Equal(2, http.Requests.Count);
+        Assert.Equal(perFetch * 2, http.Requests.Count);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ import {
   type SportsGame,
   type SportsTeam,
   type StreamSite,
+  type TeamCodes,
   gameLink,
   leagueLabel,
   formatClock,
@@ -18,10 +19,12 @@ export function GameRow({
   open,
   onToggle,
   onWatch,
+  codes,
 }: {
   game: SportsGame
   clock: Settings['clock']
   sites: StreamSite[]
+  codes: TeamCodes
   open: boolean
   onToggle: () => void
   onWatch?: OnWatch
@@ -50,7 +53,7 @@ export function GameRow({
           {game.broadcasts.length > 0 && <span className="game-tv">{game.broadcasts.join(' · ')}</span>}
         </span>
       </button>
-      {open && <WatchPanel id={panelId} game={game} sites={sites} onWatch={onWatch} />}
+      {open && <WatchPanel id={panelId} game={game} sites={sites} codes={codes} onWatch={onWatch} />}
     </li>
   )
 }
@@ -79,11 +82,13 @@ export function WatchPanel({
   id,
   game,
   sites,
+  codes,
   onWatch,
 }: {
   id: string
   game: SportsGame
   sites: StreamSite[]
+  codes: TeamCodes
   onWatch?: OnWatch
 }) {
   const carrying = sitesCarrying(sites, game)
@@ -98,7 +103,7 @@ export function WatchPanel({
       ) : (
         <ul className="watch-list">
           {ordered.map((site) => {
-            const url = gameLink(site, game)
+            const url = gameLink(site, game, codes)
             return (
               <li key={site.id} className="watch-option">
                 <span className="watch-name">

@@ -5,7 +5,7 @@ import { SunLightsSwitch } from '../components/SunLights'
 import { roomsFrom, stateLabel } from '../home'
 import { type Polled } from '../live'
 import { monitorLabel } from '../services'
-import { LINK_TOKENS, type StreamSite, gameLink, newSite, sampleGame } from '../sports'
+import { LINK_TOKENS, type StreamSite, type TeamCodes, gameLink, newSite, sampleGame } from '../sports'
 import { formatTime } from '../sun'
 import {
   DEFAULT_ACCENT,
@@ -198,7 +198,7 @@ function SettingsPage({ settings, layoutLockedByUrl, wakeLockHeld, update, reset
 
         <MusicSettings url={settings.musicAssistantUrl} update={update} />
 
-        <SportsSettings sites={settings.streamSites} update={update} />
+        <SportsSettings sites={settings.streamSites} codes={settings.teamCodes} update={update} />
       </div>
 
       <button type="button" className="button-quiet" onClick={reset}>
@@ -459,7 +459,15 @@ function MusicSettings({ url, update }: { url: string; update: (changes: Partial
 // The streaming sites a game on the Sports page can be opened on. Each game's link
 // is the base address plus the path, with {tokens} filled in from the game; the
 // preview shows what a Knicks at Suns game tonight would link to.
-function SportsSettings({ sites, update }: { sites: StreamSite[]; update: (changes: Partial<Settings>) => void }) {
+function SportsSettings({
+  sites,
+  codes,
+  update,
+}: {
+  sites: StreamSite[]
+  codes: TeamCodes
+  update: (changes: Partial<Settings>) => void
+}) {
   const sample = sampleGame()
   const change = (id: string, changes: Partial<StreamSite>) =>
     update({ streamSites: sites.map((site) => (site.id === id ? { ...site, ...changes } : site)) })
@@ -478,6 +486,9 @@ function SportsSettings({ sites, update }: { sites: StreamSite[]; update: (chang
           </li>
         ))}
         <li>
+          A team code wrong for your sites? Fix it on <a href="#/sports/teams">Sports → Team codes</a>.
+        </li>
+        <li>
           Add <code>:3</code> to keep the first 3 letters: <code>{'{awayCity:3}-{homeName:3}'}</code> → new-sun
         </li>
       </ul>
@@ -485,7 +496,7 @@ function SportsSettings({ sites, update }: { sites: StreamSite[]; update: (chang
       {sites.length > 0 && (
         <ul className="site-list">
           {sites.map((site) => {
-            const preview = gameLink(site, sample)
+            const preview = gameLink(site, sample, codes)
             return (
               <li key={site.id} className="site-item">
                 <input

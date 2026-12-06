@@ -495,3 +495,102 @@
     align-self: center;
   }
 }
+
+/* ---------- Team codes (Sports page) ---------- */
+
+.sports-view-link {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.team-codes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.team-codes-bar .text-input {
+  flex: 0 1 280px;
+}
+
+.team-codes-league + .team-codes-league {
+  margin-top: 22px;
+}
+
+.team-codes-league .eyebrow {
+  margin: 0 0 8px;
+}
+
+.team-code-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.team-code {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 56px 120px 64px;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 14px;
+}
+
+.team-code + .team-code {
+  border-top: 1px solid var(--line);
+}
+
+.team-code.is-changed {
+  background: var(--pihole-soft);
+}
+
+.team-code .team-logo {
+  width: 22px;
+  height: 22px;
+}
+
+.team-code-name {
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-code-espn {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.team-code-input {
+  padding: 5px 8px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.team-code-reset {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .team-code {
+    grid-template-columns: 22px minmax(0, 1fr) 90px;
+    row-gap: 4px;
+  }
+
+  .team-code-espn {
+    display: none;
+  }
+
+  .team-code-reset:empty {
+    display: none;
+  }
+
+  .team-code .team-code-reset:not(:empty) {
+    grid-column: 3;
+  }
+}

@@ -180,6 +180,53 @@ public class SportsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(0, body.RootElement.GetProperty("games").GetArrayLength());
     }
 
+    // Trimmed from ESPN's NBA /teams list; one entry with no abbreviation is skipped.
+    private const string Teams = """
+        { "sports": [ { "leagues": [ { "teams": [
+          { "team": { "abbreviation": "PHX", "location": "Phoenix", "name": "Suns", "displayName": "Phoenix Suns",
+                      "logos": [ { "href": "https://a.espncdn.com/phx.png" } ] } },
+          { "team": { "abbreviation": "ATL", "location": "Atlanta", "name": "Hawks", "displayName": "Atlanta Hawks" } },
+          { "team": { "displayName": "Mystery Team" } }
+        ] } ] } ] }
+        """;
+
+    [Fact]
+    public void ParseTeams_ReadsTeams_SortedByName()
+    {
+        var teams = SportsConnector.ParseTeams(Teams, "nba");
+
+        Assert.Equal(["ATL", "PHX"], teams.Select(t => t.Abbreviation));
+        Assert.Equal(("nba", "Phoenix", "Suns", "Phoenix Suns", "https://a.espncdn.com/phx.png"),
+            (teams[1].League, teams[1].Location, teams[1].Name, teams[1].DisplayName, teams[1].Logo));
+        Assert.Null(teams[0].Logo);
+    }
+
+    [Fact]
+    public async Task Teams_AreCachedForADay()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json(Teams));
+        var connector = Connector(http);
+        var nba = SportsConnector.Find("nba")!;
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = await connector.GetTeamsAsync([nba], ct);
+        time.Advance(TimeSpan.FromHours(23));
+        await connector.GetTeamsAsync([nba], ct);
+
+        Assert.Equal(2, first.Teams.Count);
+        var request = Assert.Single(http.Requests);
+        Assert.Equal("/apis/site/v2/sports/basketball/nba/teams", request.Path);
+    }
+
+    [Fact]
+    public async Task TeamsEndpoint_UnknownLeague_IsABadRequest()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await factory.CreateClient().GetAsync("/api/sports/teams?leagues=curling", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public void SportsNews_HasItsOwnKeyAndFeeds()
     {

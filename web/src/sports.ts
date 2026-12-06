@@ -48,6 +48,27 @@ export type SportsGame = {
 
 export type SportsGames = { games: SportsGame[]; failedLeagues: string[] }
 
+// GET /api/sports/teams: every team in the asked-for leagues.
+export type SportsTeamInfo = {
+  league: string
+  abbreviation: string // ESPN's: "PHX"
+  location: string
+  name: string
+  displayName: string
+  logo: string | null
+}
+
+export type SportsTeams = { teams: SportsTeamInfo[]; failedLeagues: string[] }
+
+// Your own codes for teams whose ESPN abbreviation doesn't match your streaming
+// site's links, keyed by league and ESPN code: { "nba:NY": "nyk" }. Used for
+// {away} and {home}.
+export type TeamCodes = Record<string, string>
+
+export function codeKey(league: string, abbreviation: string): string {
+  return `${league}:${abbreviation.toUpperCase()}`
+}
+
 // A streaming site from Settings. A game's link is baseUrl + path, with the {tokens}
 // in path filled in from the game, e.g. "https://example.tv/watch" + "{date}/{away}-{home}".
 export type StreamSite = {
@@ -65,7 +86,7 @@ export function newSite(): StreamSite {
 // first 3 letters: {awayCity:3} -> "new" for New York.
 export const LINK_TOKENS: { token: string; example: string }[] = [
   { token: '{date}', example: '2026-12-06 (the game’s day, your time zone)' },
-  { token: '{away} {home}', example: 'ny, phx (ESPN’s abbreviations)' },
+  { token: '{away} {home}', example: 'ny, phx (ESPN’s abbreviations, or yours from Sports → Team codes)' },
   { token: '{awayName} {homeName}', example: 'knicks, suns' },
   { token: '{awayCity} {homeCity}', example: 'new-york, phoenix' },
   { token: '{awayFull} {homeFull}', example: 'new-york-knicks, phoenix-suns' },
@@ -90,11 +111,11 @@ export function localDate(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function tokenValues(game: SportsGame): Record<string, string> {
+function tokenValues(game: SportsGame, codes: TeamCodes): Record<string, string> {
   const team = (side: 'away' | 'home') => {
     const t = game[side]
     return {
-      [side]: slug(t.abbreviation),
+      [side]: slug(codes[codeKey(game.league, t.abbreviation)] ?? t.abbreviation),
       [`${side}Name`]: slug(t.name),
       [`${side}City`]: slug(t.location),
       [`${side}Full`]: slug(t.displayName),
@@ -106,10 +127,10 @@ function tokenValues(game: SportsGame): Record<string, string> {
 // The site's link for one game, or null if the base address isn't a web address
 // (so a half-typed setting never turns into a broken or unsafe link).
 // Unknown tokens are left as they are, so a typo shows up in the preview.
-export function gameLink(site: StreamSite, game: SportsGame): string | null {
+export function gameLink(site: StreamSite, game: SportsGame, codes: TeamCodes = {}): string | null {
   const base = site.baseUrl.trim()
   if (!/^https?:\/\/[^/\s]+/i.test(base)) return null
-  const values = tokenValues(game)
+  const values = tokenValues(game, codes)
   const path = site.path.trim().replace(/\{(\w+)(?::(\d+))?\}/g, (whole, name: string, length?: string) => {
     const value = values[name]
     if (value === undefined) return whole
@@ -228,4 +249,34 @@ export function useGames(leagues: string[]): GamesState {
   }, [key])
 
   return state
+}
+
+export type TeamsState = { data: SportsTeams | null; error: string | null; loading: boolean }
+
+// Every team in these leagues, for the Team codes page. Asked for once per league
+// selection; the API keeps ESPN's lists for a day. "Loading" is derived (the last
+// answer was for a different selection) rather than set at the start of the effect.
+export function useTeams(leagues: string[]): TeamsState {
+  const key = [...leagues].sort().join(',')
+  const [state, setState] = useState<{ key: string | null; data: SportsTeams | null; error: string | null }>({
+    key: null,
+    data: null,
+    error: null,
+  })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`/api/sports/teams?leagues=${encodeURIComponent(key)}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        setState({ key, data: (await response.json()) as SportsTeams, error: null })
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setState((s) => ({ ...s, key, error: err instanceof Error ? err.message : String(err) }))
+      })
+    return () => controller.abort()
+  }, [key])
+
+  return { data: state.data, error: state.error, loading: state.key !== key }
 }

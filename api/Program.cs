@@ -156,31 +156,12 @@ app.MapSunLights();
 app.MapPiHoleCommands();
 
 // Upcoming and live games for the Sports page: GET /api/sports/games?leagues=nfl,nba
-// Read-only and public data, so no sign-in, like the rest of the viewing endpoints.
-app.MapGet("/api/sports/games", async (string? leagues, SportsConnector sports, CancellationToken ct) =>
-{
-    var keys = (leagues ?? "")
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-    var unknown = keys.Where(k => SportsConnector.Find(k) is null).ToList();
-    if (unknown.Count > 0)
-    {
-        return Results.Problem(
-            detail: $"Unknown league: {string.Join(", ", unknown)}. Use any of: {string.Join(", ", SportsConnector.Leagues.Select(l => l.Key))}.",
-            statusCode: StatusCodes.Status400BadRequest,
-            title: "Unknown league");
-    }
-
-    try
-    {
-        return Results.Ok(await sports.GetGamesAsync(keys.Select(k => SportsConnector.Find(k)!).ToList(), ct));
-    }
-    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-    {
-        return Results.Empty; // the browser went away
-    }
-});
+// and every team in those leagues for its Team codes page: GET /api/sports/teams?leagues=...
+// Read-only public data, so no sign-in, like the rest of the viewing endpoints.
+app.MapGet("/api/sports/games", (string? leagues, SportsConnector sports, CancellationToken ct) =>
+    SportsRequest(leagues, ct, list => sports.GetGamesAsync(list, ct)));
+app.MapGet("/api/sports/teams", (string? leagues, SportsConnector sports, CancellationToken ct) =>
+    SportsRequest(leagues, ct, list => sports.GetTeamsAsync(list, ct)));
 app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Program> logger, CancellationToken ct) =>
 {
     IReadOnlyList<NodeSummary> nodeSummaries;
@@ -228,6 +209,32 @@ app.MapGet("/api/cluster/nodes", async (ClusterConnector cluster, ILogger<Progra
 });
 
 app.Run();
+
+// "nfl,nba" -> those leagues, or a 400 naming any key the API doesn't know.
+static async Task<IResult> SportsRequest<T>(string? leagues, CancellationToken ct, Func<IReadOnlyList<SportsLeague>, Task<T>> fetch)
+{
+    var keys = (leagues ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var unknown = keys.Where(k => SportsConnector.Find(k) is null).ToList();
+    if (unknown.Count > 0)
+    {
+        return Results.Problem(
+            detail: $"Unknown league: {string.Join(", ", unknown)}. Use any of: {string.Join(", ", SportsConnector.Leagues.Select(l => l.Key))}.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Unknown league");
+    }
+
+    try
+    {
+        return Results.Ok(await fetch(keys.Select(k => SportsConnector.Find(k)!).ToList()));
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+        return Results.Empty; // the browser went away
+    }
+}
 
 // "http://192.168.50.111" -> "http://192.168.50.111/". The trailing slash matters:
 // without it, a relative path like "api/auth" would replace the last segment of

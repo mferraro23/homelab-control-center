@@ -4,6 +4,7 @@ import { shortAge } from '../format'
 import { type Polled } from '../live'
 import { type Settings } from '../settings'
 import { GameRow } from '../components/SportsGames'
+import TeamCodes from '../components/TeamCodes'
 import { LEAGUES, type LeagueKey, dayLabel, groupByDay, useGames } from '../sports'
 import { type NewsSummary } from '../types/Snapshot'
 
@@ -18,6 +19,9 @@ type Props = {
 // sites from Settings, and casting happens from there (the site's or app's own
 // cast button).
 function SportsPage({ news, settings, update }: Props) {
+  // #/sports/teams shows the Team codes view in place of the games (same page, so
+  // the headlines stay; the back button returns to the games).
+  const showCodes = window.location.hash === '#/sports/teams'
   const games = useGames(settings.sportsLeagues)
   const [openId, setOpenId] = useState<string | null>(null)
   const list = games.data?.games ?? []
@@ -37,13 +41,25 @@ function SportsPage({ news, settings, update }: Props) {
             <span className="page-tag tag-sage">ESPN</span>
             <h1>Sports</h1>
           </div>
-          <p className="subtitle">Upcoming games from the leagues you follow. Tap one to watch it.</p>
+          <p className="subtitle">
+            {showCodes
+              ? 'Team codes for your streaming links.'
+              : 'Upcoming games from the leagues you follow. Tap one to watch it.'}
+          </p>
+        </div>
+        <div className="page-meta">
+          <a className="button-quiet sports-view-link" href={showCodes ? '#/sports' : '#/sports/teams'}>
+            {showCodes ? '← Games' : 'Team codes'}
+          </a>
         </div>
       </header>
 
       <div className="sports-layout">
         <SportsNews news={news} />
 
+        {showCodes ? (
+          <TeamCodes leagues={settings.sportsLeagues} codes={settings.teamCodes} update={update} />
+        ) : (
         <section className="sports-main" aria-label="Games">
           <div className="league-chips" role="group" aria-label="Leagues">
             {LEAGUES.map((league) => (
@@ -83,6 +99,7 @@ function SportsPage({ news, settings, update }: Props) {
                     game={game}
                     clock={settings.clock}
                     sites={settings.streamSites}
+                codes={settings.teamCodes}
                     open={openId === `${game.league}-${game.id}`}
                     onToggle={() =>
                       setOpenId((current) => (current === `${game.league}-${game.id}` ? null : `${game.league}-${game.id}`))
@@ -93,6 +110,7 @@ function SportsPage({ news, settings, update }: Props) {
             </div>
           ))}
         </section>
+        )}
       </div>
     </>
   )

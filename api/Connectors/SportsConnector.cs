@@ -41,6 +41,17 @@ public record SportsGame(
     IReadOnlyList<string> Broadcasts, // "Peacock", "NBC", "Prime Video"
     string? EspnUrl); // the game's page on espn.com
 
+// One team of a league, for the Team codes page (ESPN's /teams list).
+public record SportsTeamInfo(
+    string League,
+    string Abbreviation,
+    string Location,
+    string Name,
+    string DisplayName,
+    string? Logo);
+
+public record SportsTeams(IReadOnlyList<SportsTeamInfo> Teams, IReadOnlyList<string> FailedLeagues);
+
 public record SportsGames(
     IReadOnlyList<SportsGame> Games, // soonest first
     IReadOnlyList<string> FailedLeagues); // leagues ESPN didn't answer for; shown from cache if there is one
@@ -72,6 +83,10 @@ public class SportsConnector(
         Leagues.FirstOrDefault(l => string.Equals(l.Key, key, StringComparison.OrdinalIgnoreCase));
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset FetchedAt, IReadOnlyList<SportsGame> Games)> _cache = new();
+    private readonly ConcurrentDictionary<string, (DateTimeOffset FetchedAt, IReadOnlyList<SportsTeamInfo> Teams)> _teamCache = new();
+
+    // Team lists change a few times a year (promotion, relegation, relocation).
+    public static readonly TimeSpan TeamsCacheFor = TimeSpan.FromHours(24);
 
     public async Task<SportsGames> GetGamesAsync(IReadOnlyList<SportsLeague> leagues, CancellationToken ct)
     {
@@ -116,6 +131,65 @@ public class SportsConnector(
             // Keep showing the last list we had, marked as failed so the page can say so.
             return (league, cached.Games ?? [], true);
         }
+    }
+
+    // Every team in these leagues, sorted by league (in the order asked) then name.
+    public async Task<SportsTeams> GetTeamsAsync(IReadOnlyList<SportsLeague> leagues, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var results = await Task.WhenAll(leagues.Select(async league =>
+        {
+            if (_teamCache.TryGetValue(league.Key, out var cached) && now - cached.FetchedAt < TeamsCacheFor)
+            {
+                return (League: league, Teams: cached.Teams, Failed: false);
+            }
+            try
+            {
+                var json = await httpFactory.CreateClient(HttpClientName)
+                    .GetStringAsync($"apis/site/v2/sports/{league.Path}/teams?limit=500", ct);
+                var teams = ParseTeams(json, league.Key);
+                _teamCache[league.Key] = (now, teams);
+                return (League: league, Teams: teams, Failed: false);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                logger?.LogInformation("ESPN teams for {League} failed: {Message}", league.Name, ex.Message);
+                return (League: league, Teams: cached.Teams ?? [], Failed: true);
+            }
+        }));
+
+        return new SportsTeams(
+            results.SelectMany(r => r.Teams).ToList(),
+            results.Where(r => r.Failed).Select(r => r.League.Name).ToList());
+    }
+
+    // ESPN's teams JSON (sports[0].leagues[0].teams[].team) -> teams, sorted by name.
+    public static IReadOnlyList<SportsTeamInfo> ParseTeams(string json, string league)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root) return [];
+        var entries = Objects(root["sports"])
+            .SelectMany(sport => Objects(sport["leagues"]))
+            .SelectMany(l => Objects(l["teams"]))
+            .Select(entry => entry["team"] as JsonObject);
+
+        var teams = new List<SportsTeamInfo>();
+        foreach (var team in entries)
+        {
+            var abbreviation = Text(team?["abbreviation"]);
+            var displayName = Text(team?["displayName"]);
+            if (team is null || abbreviation is null || displayName is null) continue;
+            teams.Add(new SportsTeamInfo(
+                League: league,
+                Abbreviation: abbreviation,
+                Location: Text(team["location"]) ?? displayName,
+                Name: Text(team["name"]) ?? Text(team["shortDisplayName"]) ?? displayName,
+                DisplayName: displayName,
+                Logo: WebUrl(Text(Objects(team["logos"]).FirstOrDefault()?["href"]))));
+        }
+        return teams
+            .DistinctBy(t => t.Abbreviation)
+            .OrderBy(t => t.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     // ESPN's scoreboard JSON -> games. Anything missing the basics (id, start, both

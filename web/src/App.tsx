@@ -165,7 +165,8 @@ const ROUTES: Record<string, Page> = {
   '#/home': 'home',
   '#/music': 'music',
   '#/sports': 'sports',
-  '#/sports/teams': 'sports', // the Sports page's Team codes view
+  '#/sports/setup': 'sports', // the Sports page's Setup view
+  '#/sports/teams': 'sports', // its old address
 }
 
 // A handful of pages don't need a router library: the part of the URL after "#"

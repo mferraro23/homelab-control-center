@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { type Settings } from '../settings'
-import { type SportsTeamInfo, type TeamCodes as Codes, codeKey, leagueLabel, slug, useTeams } from '../sports'
+import { type SportsTeamInfo, type TeamCodes as Codes, codeKey, leagueCodeKey, leagueLabel, slug, useTeams } from '../sports'
 
 type Props = {
   leagues: string[]
@@ -8,9 +8,9 @@ type Props = {
   update: (changes: Partial<Settings>) => void
 }
 
-// Every team in the followed leagues with the code {away}/{home} uses for it in
-// streaming links: ESPN's abbreviation unless you've typed your own. Blank, or the
-// same as ESPN's, means "use ESPN's".
+// The codes your streaming links use: one per followed league ({league}) and one per
+// team ({away}/{home}). Each starts as ours/ESPN's; type your site's own over any
+// that's wrong. Blank, or the same as the default, means "use the default".
 function TeamCodes({ leagues, codes, update }: Props) {
   const teams = useTeams(leagues)
   const [query, setQuery] = useState('')
@@ -22,7 +22,17 @@ function TeamCodes({ leagues, codes, update }: Props) {
       t.abbreviation.toLowerCase().includes(q) ||
       (codes[codeKey(t.league, t.abbreviation)] ?? '').toLowerCase().includes(q),
   )
-  const changed = Object.keys(codes).filter((k) => leagues.some((l) => k.startsWith(`${l}:`))).length
+  const changed = Object.keys(codes).filter((k) =>
+    leagues.some((l) => k.startsWith(`${l}:`) || k === leagueCodeKey(l)),
+  ).length
+
+  const setLeagueCode = (league: string, value: string) => {
+    const next = { ...codes }
+    const trimmed = value.trim()
+    if (trimmed === '' || trimmed.toLowerCase() === league) delete next[leagueCodeKey(league)]
+    else next[leagueCodeKey(league)] = trimmed
+    update({ teamCodes: next })
+  }
 
   const setCode = (team: SportsTeamInfo, value: string) => {
     const key = codeKey(team.league, team.abbreviation)
@@ -34,10 +44,13 @@ function TeamCodes({ leagues, codes, update }: Props) {
   }
 
   return (
-    <section className="team-codes" aria-label="Team codes">
+    <section className="team-codes sports-setup-section" aria-labelledby="codes-heading">
+      <h2 id="codes-heading" className="eyebrow">
+        League and team codes
+      </h2>
       <p className="hint">
-        The code each team gets in <code>{'{away}'}</code> and <code>{'{home}'}</code> in your streaming links. It
-        starts as ESPN&apos;s abbreviation; type your site&apos;s code over any that&apos;s wrong. Saved in this
+        The codes in your streaming links: <code>{'{league}'}</code> for the league, <code>{'{away}'}</code> and{' '}
+        <code>{'{home}'}</code> for the teams. Type your site&apos;s code over any that&apos;s wrong. Saved in this
         browser.
       </p>
 
@@ -59,18 +72,59 @@ function TeamCodes({ leagues, codes, update }: Props) {
               onClick={() =>
                 update({
                   teamCodes: Object.fromEntries(
-                    Object.entries(codes).filter(([k]) => !leagues.some((l) => k.startsWith(`${l}:`))),
+                    Object.entries(codes).filter(
+                      ([k]) => !leagues.some((l) => k.startsWith(`${l}:`) || k === leagueCodeKey(l)),
+                    ),
                   ),
                 })
               }
             >
-              Use ESPN&apos;s for all
+              Reset all
             </button>
           </>
         )}
       </div>
 
       {leagues.length === 0 && <p className="empty">Pick a league on the games list first.</p>}
+
+      {leagues.length > 0 && !q && (
+        <div className="team-codes-league">
+          <h2 className="eyebrow">Leagues</h2>
+          <ul className="team-code-list">
+            {leagues.map((league) => {
+              const own = codes[leagueCodeKey(league)]
+              return (
+                <li key={league} className={`team-code ${own ? 'is-changed' : ''}`}>
+                  <span className="team-logo" />
+                  <span className="team-code-name">{leagueLabel(league)}</span>
+                  <span className="team-code-espn num" title="The dashboard's own code">
+                    {league}
+                  </span>
+                  <input
+                    className="text-input team-code-input"
+                    aria-label={`Code for ${leagueLabel(league)}`}
+                    placeholder={league}
+                    value={own ?? ''}
+                    onChange={(e) => setLeagueCode(league, e.target.value)}
+                  />
+                  {own ? (
+                    <button
+                      type="button"
+                      className="button-quiet team-code-reset"
+                      aria-label={`Use the default code for ${leagueLabel(league)}`}
+                      onClick={() => setLeagueCode(league, '')}
+                    >
+                      Reset
+                    </button>
+                  ) : (
+                    <span className="team-code-reset" />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
       {teams.error && <p className="text-warn">Couldn&apos;t load teams ({teams.error}).</p>}
       {(teams.data?.failedLeagues.length ?? 0) > 0 && (
         <p className="text-warn">ESPN didn&apos;t answer for {teams.data?.failedLeagues.join(', ')}.</p>

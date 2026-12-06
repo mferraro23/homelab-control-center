@@ -98,7 +98,7 @@ export function WatchPanel({
     <div id={id} className="watch-panel">
       {sites.length === 0 ? (
         <p className="hint">
-          No streaming sites yet. <a href="#/settings">Add them in Settings → Sports</a>.
+          No streaming sites yet. <a href="#/sports/setup">Add them in Sports → Setup</a>.
         </p>
       ) : (
         <ul className="watch-list">

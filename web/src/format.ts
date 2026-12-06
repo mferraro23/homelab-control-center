@@ -37,3 +37,12 @@ export function percentOf(used: number | null, total: number): number | null {
 export function formatCount(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n.toLocaleString()
 }
+
+// "now", "25m", "3h", "2d": short, so the source name and age fit on one line.
+export function shortAge(iso: string, now: Date): string {
+  const minutes = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60_000))
+  if (minutes < 2) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`
+}

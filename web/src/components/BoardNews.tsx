@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
+import { shortAge } from '../format'
 import { type NewsItem } from '../types/Snapshot'
-
-// "now", "25m", "3h", "2d": short, so the source name and age fit on one line.
-function shortAge(iso: string, now: Date): string {
-  const minutes = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60_000))
-  if (minutes < 2) return 'now'
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`
-}
 
 // Tech and AI headlines in the board's left column, newest first (NewsConnector picks
 // them). It takes whatever height is left; headlines that don't fit are cut off at the

@@ -1,0 +1,354 @@
+/* ============================================================
+   Sports page: headlines on the left, games on the right
+   ============================================================ */
+
+.sports-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* ---------- Headlines ---------- */
+
+.sports-news {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sports-news .eyebrow {
+  margin: 0 0 6px;
+}
+
+.sports-news ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sports-news li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sports-news a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sports-news-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.sports-news a:hover .sports-news-title {
+  color: var(--accent);
+}
+
+.sports-news-meta {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+/* ---------- League picker ---------- */
+
+.league-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.league-chip {
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.league-chip:hover {
+  color: var(--text);
+}
+
+.league-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--pihole-soft);
+  color: var(--pihole-text);
+  font-weight: 500;
+}
+
+/* ---------- Games ---------- */
+
+.game-day + .game-day {
+  margin-top: 20px;
+}
+
+.game-day .eyebrow {
+  margin: 0 0 8px;
+}
+
+.game-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.game + .game {
+  border-top: 1px solid var(--line);
+}
+
+.game-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-row:hover,
+.game.is-open .game-row {
+  background: var(--bg-sunken);
+}
+
+.game-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.game-time {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.game-time.is-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bad);
+  font-weight: 500;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+.game-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.team-logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.team-name {
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-at {
+  color: var(--faint);
+}
+
+.team-score {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.game-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.game-tv {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Streaming options under an open game ---------- */
+
+.watch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 14px 14px 120px;
+  background: var(--bg-sunken);
+}
+
+.watch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-option {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.watch-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.watch-url {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.watch-open {
+  text-decoration: none;
+}
+
+.watch-espn {
+  align-self: flex-start;
+  color: var(--link);
+  font-size: 13px;
+}
+
+/* ---------- Settings: streaming sites ---------- */
+
+.site-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-item {
+  display: grid;
+  /* Name and Remove on top, then the address and path full width: the Settings
+     card is too narrow for all four side by side. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.site-item .text-input:not(:first-child) {
+  grid-column: 1 / -1;
+}
+
+.site-remove {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.site-preview {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.token-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ---------- Narrow screens: one column, headlines under the games ---------- */
+
+@media (max-width: 900px) {
+  .sports-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sports-news {
+    position: static;
+    order: 2;
+    max-height: none;
+  }
+
+  .watch-panel {
+    padding-left: 14px;
+  }
+
+  .watch-option {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .watch-url {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .game-row {
+    grid-template-columns: 70px minmax(0, 1fr);
+  }
+
+  .game-meta {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+}

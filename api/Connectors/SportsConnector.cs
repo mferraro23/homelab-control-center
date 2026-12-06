@@ -113,24 +113,42 @@ public class SportsConnector(
             return (league, cached.Games, false);
         }
 
-        // From yesterday (UTC), so tonight's US games, which are "tomorrow" in UTC, and
-        // anything live right now are included.
-        var from = now.AddDays(-1).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        var to = now.AddDays(options.Value.DaysAhead).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        var url = $"apis/site/v2/sports/{league.Path}/scoreboard?dates={from}-{to}&limit=300";
-        try
+        // One request per day, from yesterday (UTC) to DaysAhead out: yesterday so tonight's
+        // US games, which are "tomorrow" in UTC, and anything live right now are included.
+        // ESPN rejects a date range ("dates=20261205-20261213") on its scoreboards, so the
+        // days are asked for separately, in parallel, and the same game seen on two days
+        // (a late kickoff) is kept once.
+        var http = httpFactory.CreateClient(HttpClientName);
+        var days = Enumerable.Range(-1, options.Value.DaysAhead + 2)
+            .Select(offset => now.AddDays(offset).ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+        var pages = await Task.WhenAll(days.Select(async day =>
         {
-            var json = await httpFactory.CreateClient(HttpClientName).GetStringAsync(url, ct);
-            var games = Parse(json, league.Key);
-            _cache[league.Key] = (now, games);
-            return (league, games, false);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            try
+            {
+                var json = await http.GetStringAsync($"apis/site/v2/sports/{league.Path}/scoreboard?dates={day}", ct);
+                return Parse(json, league.Key);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                logger?.LogInformation("ESPN scoreboard for {League} on {Day} failed: {Message}", league.Name, day, ex.Message);
+                return null;
+            }
+        }));
+
+        if (pages.All(page => page is null))
         {
-            logger?.LogInformation("ESPN scoreboard for {League} failed: {Message}", league.Name, ex.Message);
             // Keep showing the last list we had, marked as failed so the page can say so.
             return (league, cached.Games ?? [], true);
         }
+
+        // Some days answering is good enough: the rest are tried again after the cache expires.
+        var games = pages
+            .OfType<IReadOnlyList<SportsGame>>()
+            .SelectMany(page => page)
+            .DistinctBy(game => game.Id)
+            .ToList();
+        _cache[league.Key] = (now, games);
+        return (league, games, false);
     }
 
     // Every team in these leagues, sorted by league (in the order asked) then name.

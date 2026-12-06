@@ -72,6 +72,7 @@ function BoardSports({ settings, update }: Props) {
                 game={game}
                 clock={settings.clock}
                 sites={settings.streamSites}
+                codes={settings.teamCodes}
                 open={openId === keyOf(game)}
                 onToggle={() => setOpenId((c) => (c === keyOf(game) ? null : keyOf(game)))}
                 onWatch={(site, url, g) => setWatching({ site, url, game: g })}

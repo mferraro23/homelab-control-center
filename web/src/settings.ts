@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_LEAGUES, isLeague, type LeagueKey, type StreamSite } from './sports'
+import { DEFAULT_LEAGUES, isLeague, type LeagueKey, type StreamSite, type TeamCodes } from './sports'
 
 // Display settings, saved per device in the browser (localStorage), not on the API:
 // the wall tablet wants the status board while the laptop wants the admin table.
@@ -30,6 +30,8 @@ export type Settings = {
   // Sports page: the leagues it lists, and the streaming sites a game can be opened on.
   sportsLeagues: LeagueKey[]
   streamSites: StreamSite[]
+  // Your codes for teams whose ESPN abbreviation is wrong for your sites' links.
+  teamCodes: TeamCodes
 }
 
 export type BoardTab = 'home' | 'music' | 'sports' | 'nodes' | 'pihole' | 'uptime'
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nightEnd: '07:00',
   sportsLeagues: DEFAULT_LEAGUES,
   streamSites: [],
+  teamCodes: {},
 }
 
 const STORAGE_KEY = 'homelab.settings.v1'
@@ -121,6 +124,7 @@ function load(): Settings {
       ? saved.sportsLeagues.filter((l, i, all): l is LeagueKey => isLeague(l) && all.indexOf(l) === i)
       : DEFAULT_SETTINGS.sportsLeagues,
     streamSites: streamSitesFrom(saved.streamSites),
+    teamCodes: teamCodesFrom(saved.teamCodes),
     // Only http(s) addresses: anything else in an <iframe src> could run script.
     musicAssistantUrl:
       typeof saved.musicAssistantUrl === 'string' && /^https?:\/\//.test(saved.musicAssistantUrl)
@@ -188,6 +192,14 @@ function streamSitesFrom(value: unknown): StreamSite[] {
       typeof s === 'object' &&
       s !== null &&
       ['id', 'name', 'baseUrl', 'path'].every((k) => typeof (s as Record<string, unknown>)[k] === 'string'),
+  )
+}
+
+// { "nba:NY": "nyk" }: string values only, blanks dropped.
+function teamCodesFrom(value: unknown): TeamCodes {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== ''),
   )
 }
 

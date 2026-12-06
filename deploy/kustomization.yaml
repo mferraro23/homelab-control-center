@@ -20,4 +20,4 @@ resources:
 # Phase 6's Argo CD deploys whatever this file says.
 images:
   - name: ghcr.io/mferraro23/homelab-control-center
-    newTag: "65622c4"
+    newTag: "67e8f26"

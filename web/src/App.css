@@ -2644,3 +2644,54 @@ button.hidden-note {
   max-height: 50vh;
   overflow-y: auto;
 }
+
+/* Board (tablet and up): a tab's folded settings sit at the bottom of the right
+   column, their line level with the line above Settings in the left column. Both
+   are the same distance from the bottom: the column's bottom padding, a 44px row,
+   then 12px above it (see .board-side, .board-foot and .board-settings). */
+@media (min-width: 761px) {
+  .board-main {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 22px;
+  }
+
+  /* In a flex column, children would otherwise shrink when the tab overflows. */
+  .board-main > * {
+    flex-shrink: 0;
+  }
+
+  .board-main > .page-settings {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+
+  /* Keep some room between the tab's content and its settings when they meet. */
+  .board-main > :has(+ .page-settings) {
+    margin-bottom: 32px;
+  }
+
+  .board-main > .page-settings > summary {
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 15px;
+  }
+
+  .board-main > .page-settings > summary .nav-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Music: Music Assistant fills the column, its settings go under it. */
+  .board-main-fill > .page-settings {
+    flex: none;
+  }
+}
+
+/* The shorter tablet uses 18px for the left column's padding; match it. */
+@media (min-width: 761px) and (max-height: 900px) {
+  .board-main {
+    padding-bottom: 18px;
+  }
+}

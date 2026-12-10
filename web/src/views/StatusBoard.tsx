@@ -256,6 +256,7 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
               Sign in to use the controls
             </a>
           )}
+          {/* Small, in the top corner: when this tab's data last came in. */}
           <span className="board-tabs-meta">
             {tab === 'uptime' && monitors.length > 0 && (
               <span className={upCount < monitors.length ? 'text-warn' : undefined}>
@@ -264,15 +265,6 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
             )}
             <BoardUpdated source={tabSource} />
           </span>
-          <button
-            type="button"
-            className="board-tab board-night-button"
-            onClick={nightMode.sleepNow}
-            aria-label="Night mode now"
-            title="Night mode now (tap the screen to end it)"
-          >
-            <MoonIcon />
-          </button>
         </nav>
 
         {tab === 'home' && (
@@ -285,13 +277,6 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
               </div>
             )}
             {rooms.length > 0 && <RoomGrid rooms={rooms} canControl={canControl} onSignedOut={auth.refresh} />}
-            {/* The same settings as the Home page's: the board can't open that page. */}
-            {home.data && (
-              <PageSettings title="Home settings">
-                <SunLightsSettings home={home} auth={auth} clock={clock} />
-                <DeviceExtras home={home} auth={auth} />
-              </PageSettings>
-            )}
           </>
         )}
 
@@ -313,16 +298,12 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
             ) : (
               home.data && <p className="empty">No Music Assistant players.</p>
             )}
-            {/* Always there, like on the Music page: the address may be why nothing shows. */}
-            <PageSettings title="Music settings">
-              <MusicSettings url={settings.musicAssistantUrl} update={update} />
-            </PageSettings>
           </>
         )}
 
         {tab === 'sports' && <BoardSports settings={settings} update={update} />}
         {tab === 'pihole' && <BoardPiHole pihole={pihole} auth={auth} />}
-        {tab === 'uptime' && <BoardUptime uptime={uptime} allUptime={allUptime} hidden={settings.hiddenMonitors} update={update} />}
+        {tab === 'uptime' && <BoardUptime uptime={uptime} />}
 
         {tab === 'nodes' && (
         <>
@@ -337,6 +318,39 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
         )}
         </>
         )}
+
+        {/* Every tab ends with the same row, level with Settings on the left: the
+            tab's own settings (the board can't open the other pages) and the moon. */}
+        <div className="board-main-foot">
+          {tab === 'home' && home.data && (
+            <PageSettings title="Home settings">
+              <SunLightsSettings home={home} auth={auth} clock={clock} />
+              <DeviceExtras home={home} auth={auth} />
+            </PageSettings>
+          )}
+          {/* Always there, like on the Music page: the address may be why nothing shows. */}
+          {tab === 'music' && (
+            <PageSettings title="Music settings">
+              <MusicSettings url={settings.musicAssistantUrl} update={update} />
+            </PageSettings>
+          )}
+          {tab === 'uptime' && (
+            <PageSettings
+              title={settings.hiddenMonitors.length > 0 ? `Uptime settings · ${settings.hiddenMonitors.length} hidden` : 'Uptime settings'}
+            >
+              <MonitorSettings uptime={allUptime} hidden={settings.hiddenMonitors} update={update} />
+            </PageSettings>
+          )}
+          <button
+            type="button"
+            className="board-night-button"
+            onClick={nightMode.sleepNow}
+            aria-label="Night mode now"
+            title="Night mode now (tap the screen to end it)"
+          >
+            <MoonIcon />
+          </button>
+        </div>
       </main>
     </div>
   )
@@ -361,23 +375,11 @@ function BoardPiHole({ pihole, auth }: { pihole: Polled<PiHoleSummary>; auth: Au
 
 // Uptime tab: every Uptime Kuma monitor as a row with its recent checks and
 // response times. A down monitor turns orange and says why.
-// The "N of M up" count and the update time are in the tab bar.
-function BoardUptime({
-  uptime,
-  allUptime,
-  hidden,
-  update,
-}: {
-  uptime: Polled<UptimeSummary>
-  allUptime: Polled<UptimeSummary>
-  hidden: number[]
-  update: (changes: Partial<Settings>) => void
-}) {
+// The "N of M up" count and the update time are in the tab bar; its settings are
+// in the footer row.
+function BoardUptime({ uptime }: { uptime: Polled<UptimeSummary> }) {
   const monitors = uptime.data?.monitors ?? []
-  // The settings sit outside the section so they're a direct child of the board's
-  // right column, which pins them to its bottom (level with the left column's Settings).
   return (
-    <>
     <section className="section-uptime">
       <SourceMessage name="Uptime Kuma" source={uptime} />
       {!uptime.configured && <p className="empty">Uptime Kuma isn't set up on the API.</p>}
@@ -386,10 +388,6 @@ function BoardUptime({
       )}
       {monitors.length > 0 && <UptimeList monitors={monitors} asOf={uptime.updatedAt} />}
     </section>
-    <PageSettings title={hidden.length > 0 ? `Uptime settings · ${hidden.length} hidden` : 'Uptime settings'}>
-      <MonitorSettings uptime={allUptime} hidden={hidden} update={update} />
-    </PageSettings>
-    </>
   )
 }
 

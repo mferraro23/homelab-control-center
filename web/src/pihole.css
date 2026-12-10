@@ -719,20 +719,6 @@
   cursor: pointer;
 }
 
-/* The board's tab bar, right end: "10 of 10 up · updated 5:09:12 PM". */
-.board-tabs-meta {
-  margin-left: auto;
-  padding-left: 16px;
-  color: var(--faint);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.board-signin + .board-tabs-meta {
-  margin-left: 0;
-}
-
-
 /* ---------- Uptime: one row per monitor ---------- */
 
 .uptime-list {

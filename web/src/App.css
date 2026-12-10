@@ -2210,6 +2210,23 @@ a.nav-item:hover {
   border-radius: 6px;
 }
 
+/* "updated 12:36:33 PM": tiny, tucked into the tab bar's top-right corner, so it
+   doesn't take a row of its own. */
+.board-tabs-meta {
+  position: absolute;
+  color: var(--faint);
+  white-space: nowrap;
+  top: 3px;
+  right: 14px;
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.board-tabs-meta .mono {
+  font-size: 10px;
+}
+
 .board-signin {
   margin-left: auto;
   color: var(--muted);
@@ -2310,28 +2327,116 @@ a.nav-item:hover {
   min-height: 0;
 }
 
-.board-main-fill .ma-frame-compact .ma-frame-box,
-.board-main-fill .ma-frame-compact .ma-frame {
+.board-main-fill .ma-frame-compact .ma-frame-box {
   flex: 1;
   height: auto;
   min-height: 0;
 }
 
-/* A slimmer now-playing bar on the board, to leave Music Assistant more room. */
+/* On the board the now-playing bar is one slim row: small artwork, title, the
+   buttons, and the speaker picker, so Music Assistant gets the room. */
 .board-main-fill .now-playing {
-  grid-template-columns: 64px minmax(0, 1fr) 220px;
-  gap: 16px;
-  margin-bottom: 14px;
-  padding: 10px 14px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+}
+
+.board-main-fill .now-playing::before {
+  display: none;
 }
 
 .board-main-fill .np-art {
-  width: 64px;
-  height: 64px;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+}
+
+.board-main-fill .np-art svg {
+  width: 18px;
+  height: 18px;
 }
 
 .board-main-fill .np-main {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-main-fill .np-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.board-main-fill .np-title {
+  font-size: 14px;
+}
+
+.board-main-fill .np-sub {
+  font-size: 12px;
+}
+
+.board-main-fill .np-progress {
+  display: none;
+}
+
+.board-main-fill .np-controls {
+  flex-wrap: nowrap;
   gap: 6px;
+}
+
+.board-main-fill .np-controls .icon-button {
+  width: 34px;
+  height: 34px;
+}
+
+.board-main-fill .np-volume {
+  margin-left: 6px;
+}
+
+.board-main-fill .np-volume input {
+  width: 90px;
+}
+
+.board-main-fill .np-player {
+  align-self: center;
+}
+
+.board-main-fill .np-player .light-label {
+  display: none;
+}
+
+.board-main-fill .np-player .select {
+  height: 34px;
+  font-size: 13px;
+}
+
+/* Music Assistant's own page, drawn at 75% so more of it fits: the frame is made
+   a third bigger, then scaled back down to the box. */
+.board-main-fill .ma-frame-head {
+  font-size: 11px;
+}
+
+.board-main-fill .ma-frame-head .eyebrow {
+  font-size: 11px;
+}
+
+.board-main-fill .ma-frame-compact .ma-frame-box {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.board-main-fill .ma-frame-compact .ma-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / 0.75);
+  height: calc(100% / 0.75);
+  border: 0;
+  border-radius: 0;
+  transform: scale(0.75);
+  transform-origin: 0 0;
 }
 
 .board-main-fill .board-tabs {
@@ -2434,10 +2539,35 @@ a.nav-item:hover {
    Night mode (board): a dim clock on black. See src/night.ts.
    ============================================================ */
 
-/* The moon button at the right end of the tab bar: same height as the tabs. */
+/* The moon button: at the right end of each tab's footer row, level with the
+   tab's settings. A 44px square, easy to hit on the wall. */
 .board-night-button {
-  margin-left: 4px;
-  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.board-night-button:hover {
+  color: var(--text);
+}
+
+.board-night-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.board-night-button .nav-icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* The whole screen is one button: a tap anywhere wakes the board. Everything is
@@ -2638,9 +2768,38 @@ button.hidden-note {
   font-size: 15px;
 }
 
-.board-main-fill .page-settings {
+/* Every board tab ends with this row: the tab's own settings (if any) on the left,
+   the moon on the right. The settings open underneath; the moon stays on the
+   summary's line. */
+.board-main-foot {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.board-main-foot > .page-settings {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.board-main-foot > .page-settings > summary {
+  min-height: 44px;
+  padding: 0;
+}
+
+.board-main-foot > .board-night-button {
   flex: none;
-  margin-top: 16px;
+}
+
+.board-main-fill .board-main-foot {
+  flex: none;
+  margin-top: 12px;
   max-height: 50vh;
   overflow-y: auto;
 }
@@ -2661,31 +2820,32 @@ button.hidden-note {
     flex-shrink: 0;
   }
 
-  .board-main > .page-settings {
+  .board-main > .board-main-foot {
     margin-top: auto;
     padding-top: 12px;
   }
 
-  /* Keep some room between the tab's content and its settings when they meet. */
-  .board-main > :has(+ .page-settings) {
+  /* Keep some room between the tab's content and its footer when they meet. */
+  .board-main > :has(+ .board-main-foot) {
     margin-bottom: 32px;
   }
 
-  .board-main > .page-settings > summary {
+  .board-main-fill > :has(+ .board-main-foot) {
+    margin-bottom: 0;
+  }
+
+  .board-main-fill > .board-main-foot {
+    margin-top: 12px;
+  }
+
+  .board-main-foot > .page-settings > summary {
     gap: 8px;
-    min-height: 44px;
-    padding: 0;
     font-size: 15px;
   }
 
-  .board-main > .page-settings > summary .nav-icon {
+  .board-main-foot > .page-settings > summary .nav-icon {
     width: 18px;
     height: 18px;
-  }
-
-  /* Music: Music Assistant fills the column, its settings go under it. */
-  .board-main-fill > .page-settings {
-    flex: none;
   }
 }
 

@@ -109,7 +109,18 @@ export type LightCommand = {
   effect?: string
 }
 
-export type HomeSummary = { entities: HomeEntity[]; sun?: SunInfo | null }
+export type HomeSummary = { entities: HomeEntity[]; sun?: SunInfo | null; musicAssistant?: MusicAssistantInfo | null }
+
+// The Music Assistant add-on, from its update entity in HA. Mirrors MusicAssistantInfo in the API.
+export type MusicAssistantInfo = {
+  addonSlug: string
+  version: string | null
+  latestVersion: string | null
+  updating: boolean
+  autoUpdate: boolean
+  players: number // Music Assistant's media players in HA
+  playersAvailable: number // of those, how many HA can reach right now
+}
 
 // "Lights follow the sun": HA's sun.sun and the automation.sun_* automations.
 export type SunInfo = {

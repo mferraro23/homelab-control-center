@@ -88,7 +88,24 @@ public record LightState(
 // Color, white and effect are alternatives: at most one of them per request.
 public record LightCommand(int? BrightnessPct, int[]? Rgb, int? ColorTempKelvin, string? Effect);
 
-public record HomeSummary(IReadOnlyList<HomeEntity> Entities, SunInfo? Sun = null);
+public record HomeSummary(IReadOnlyList<HomeEntity> Entities, SunInfo? Sun = null, MusicAssistantInfo? MusicAssistant = null);
+
+// The Music Assistant add-on, for the Music page's status line and its settings. From
+// the add-on's update entity in HA (update.music_assistant_update): its version, whether
+// a newer one is out or being installed, and the add-on's "auto update" setting. Speaker
+// counts come from the media players the music_assistant integration made: when none of
+// them is reachable, Music Assistant itself is down (or restarting).
+public record MusicAssistantInfo(
+    string AddonSlug, // "d5369777_music_assistant": who to restart; never taken from a browser
+    string? Version,
+    string? LatestVersion,
+    bool Updating,
+    bool AutoUpdate,
+    int Players,
+    int PlayersAvailable);
+
+// Settings → Music: "Update Music Assistant by itself".
+public record AutoUpdateCommand(bool Enabled);
 
 // "Lights follow the sun": the sun's next rise and set (HA's sun.sun entity) and the
 // Home Assistant automations that make up the schedule. Those are found by name:
@@ -156,7 +173,26 @@ public class HomeAssistantConnector(
 
         var states = await response.Content.ReadFromJsonAsync<JsonArray>(ct) ?? throw new JsonException("Empty response");
         _artwork = ArtworkPaths(states);
-        return Parse(states, options.Value.Domains, await GetMetadataAsync(http, ct));
+        var summary = Parse(states, options.Value.Domains, await GetMetadataAsync(http, ct));
+        return WithAutoUpdateOverride(summary, DateTimeOffset.UtcNow);
+    }
+
+    // HA re-reads add-on settings only every few minutes, so right after "auto update"
+    // is changed its update entity still shows the old value. Until it catches up (or
+    // 10 minutes pass), the snapshot shows what was set, so the switch doesn't flip back.
+    private (bool Enabled, DateTimeOffset Until)? _autoUpdateSet;
+
+    public void RememberAutoUpdate(bool enabled) => _autoUpdateSet = (enabled, DateTimeOffset.UtcNow.AddMinutes(10));
+
+    public HomeSummary WithAutoUpdateOverride(HomeSummary summary, DateTimeOffset now)
+    {
+        if (_autoUpdateSet is not { } set || summary.MusicAssistant is not { } ma) return summary;
+        if (now > set.Until || ma.AutoUpdate == set.Enabled)
+        {
+            _autoUpdateSet = null; // HA caught up, or gave up waiting
+            return summary;
+        }
+        return summary with { MusicAssistant = ma with { AutoUpdate = set.Enabled } };
     }
 
     // Turns a light, switch, fan or toggle helper on if it's off and off if it's on,
@@ -385,7 +421,52 @@ public class HomeAssistantConnector(
             .OrderBy(entity => entity.Domain, StringComparer.Ordinal)
             .ThenBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new HomeSummary(entities, ParseSun(states));
+        return new HomeSummary(entities, ParseSun(states), ParseMusicAssistant(states, entities));
+    }
+
+    // ---------- The Music Assistant add-on ----------
+
+    // An add-on's update entity has the add-on's icon as its picture, and that path holds
+    // its slug: "/api/hassio/addons/d5369777_music_assistant/icon". The slug is the
+    // repository's ID, "_", then "music_assistant" (just "music_assistant" if built in).
+    private static readonly System.Text.RegularExpressions.Regex AddonIcon =
+        new(@"^/api/hassio/addons/((?:[a-z0-9]+_)?music_assistant)/icon$");
+
+    // Null when HA has no Music Assistant add-on (e.g. it runs elsewhere, in Docker).
+    public static MusicAssistantInfo? ParseMusicAssistant(JsonArray states, IReadOnlyList<HomeEntity> entities)
+    {
+        var update = states.OfType<JsonObject>()
+            .Where(s => s["entity_id"]?.GetValue<string>()?.StartsWith("update.", StringComparison.Ordinal) == true)
+            .Select(s => (State: s, Match: AddonIcon.Match(Text(s["attributes"]?["entity_picture"]) ?? "")))
+            .FirstOrDefault(x => x.Match.Success);
+        if (update.State is null) return null;
+
+        var a = update.State["attributes"] as JsonObject;
+        bool Flag(string key) => a?[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        var players = entities.Where(e => e.Domain == "media_player" && e.Integration == "music_assistant").ToList();
+        return new MusicAssistantInfo(
+            AddonSlug: update.Match.Groups[1].Value,
+            Version: Text(a?["installed_version"]),
+            LatestVersion: Text(a?["latest_version"]),
+            Updating: Flag("in_progress"),
+            AutoUpdate: Flag("auto_update"),
+            Players: players.Count,
+            PlayersAvailable: players.Count(p => p.State is not ("unavailable" or "unknown")));
+    }
+
+    public static bool IsAddonSlug(string slug) => AddonIcon.IsMatch($"/api/hassio/addons/{slug}/icon");
+
+    // Restarts the add-on (hassio.addon_restart). Music Assistant is gone for about a
+    // minute; its speakers come back in HA by themselves.
+    public async Task RestartAddonAsync(string slug, CancellationToken ct)
+    {
+        if (!IsAddonSlug(slug)) throw new ArgumentException("Not a Music Assistant add-on", nameof(slug));
+        var http = httpFactory.CreateClient(HttpClientName);
+        using var request = Authorized(HttpMethod.Post, "api/services/hassio/addon_restart");
+        request.Content = JsonContent.Create(new { addon = slug });
+        using var response = await http.SendAsync(request, ct);
+        ThrowIfUnauthorized(response);
+        response.EnsureSuccessStatusCode();
     }
 
     public const string SunAutomationPrefix = "automation.sun_";

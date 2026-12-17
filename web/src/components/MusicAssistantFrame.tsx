@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useState } from 'react'
 
 // Used by the Music page and the status board's Music tab.
@@ -11,9 +12,21 @@ import { useEffect, useState } from 'react'
 //     when the frame would show the browser's white error page.
 //  2. Once reachable, the frame shows as soon as it has loaded.
 //  3. If it's still not up after 10 s, the placeholder says what usually causes that.
+//
+// Music Assistant has its own sign-in, which ends when it updates (2.11 changed its
+// tokens). "Sign in with Home Assistant" can't work in here: HA refuses to be shown
+// inside another page. The note under the header says what does.
 type Reach = { url: string; ok: boolean }
 
-function MusicAssistantFrame({ url, compact = false }: { url: string; compact?: boolean }) {
+function MusicAssistantFrame({
+  url,
+  compact = false,
+  status,
+}: {
+  url: string
+  compact?: boolean
+  status?: React.ReactNode // MusicAssistantStatus: up, down, updating
+}) {
   const [reach, setReach] = useState<Reach | null>(null)
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
   const [slowUrl, setSlowUrl] = useState<string | null>(null)
@@ -41,10 +54,23 @@ function MusicAssistantFrame({ url, compact = false }: { url: string; compact?: 
     <section className={`ma-frame-wrap ${compact ? 'ma-frame-compact' : ''}`} aria-label="Music Assistant">
       <div className="ma-frame-head">
         <h2 className="eyebrow">Music Assistant</h2>
-        <a href={url} target="_blank" rel="noreferrer">
+        {status}
+        <a className="ma-frame-open" href={url} target="_blank" rel="noreferrer">
           Open in a new tab ↗
         </a>
       </div>
+      <details className="ma-signin">
+        <summary>Asked to sign in?</summary>
+        <p>
+          Music Assistant signs everyone out when it updates. Sign in here with your Music Assistant username and password:
+          &ldquo;Sign in with Home Assistant&rdquo; can&apos;t work inside the dashboard, because Home Assistant won&apos;t open
+          inside another page. To use your Home Assistant account instead,{' '}
+          <a href={url} target="_blank" rel="noreferrer">
+            open Music Assistant in a new tab
+          </a>{' '}
+          and sign in there. Each device signs in once.
+        </p>
+      </details>
       <div className="ma-frame-box">
         {reachable !== false && (
           <iframe

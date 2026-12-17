@@ -97,6 +97,66 @@ public static class HomeCommands
         .RequireControls();
     }
 
+    // The Music Assistant add-on: restart it, and its "auto update" setting. Which add-on
+    // comes from the snapshot (HA's update entity), never from the request.
+    public static void MapMusicAssistant(this WebApplication app)
+    {
+        // POST /api/home/music-assistant/restart
+        app.MapPost("/api/home/music-assistant/restart", (
+                HomeAssistantConnector home, SnapshotStore store, DashboardPoller poller,
+                ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+            AddonCommandAsync(home, store, poller, logger, "Restarted Music Assistant",
+                slug => home.RestartAddonAsync(slug, ct), ct))
+        .RequireControls();
+
+        // POST /api/home/music-assistant/auto-update  { "enabled": false }
+        app.MapPost("/api/home/music-assistant/auto-update", (
+                AutoUpdateCommand command, HomeAssistantConnector home, HomeAssistantSocket socket, SnapshotStore store,
+                DashboardPoller poller, ILogger<HomeAssistantConnector> logger, CancellationToken ct) =>
+            AddonCommandAsync(home, store, poller, logger,
+                $"Turned Music Assistant auto-update {(command.Enabled ? "on" : "off")}",
+                async slug =>
+                {
+                    await socket.SupervisorAsync($"/addons/{slug}/options", "post",
+                        new System.Text.Json.Nodes.JsonObject { ["auto_update"] = command.Enabled }, ct);
+                    home.RememberAutoUpdate(command.Enabled);
+                }, ct))
+        .RequireControls();
+    }
+
+    private static async Task<IResult> AddonCommandAsync(
+        HomeAssistantConnector home, SnapshotStore store, DashboardPoller poller, ILogger logger,
+        string done, Func<string, Task> command, CancellationToken ct)
+    {
+        if (!home.IsConfigured)
+        {
+            return Results.Problem(title: "Home Assistant isn't set up", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        if ((store.Get(home.Key)?.Data as HomeSummary)?.MusicAssistant is not { } ma)
+        {
+            return Results.Problem(title: "No Music Assistant add-on",
+                detail: "Home Assistant has no Music Assistant add-on (no update.* entity for it), so there's nothing to change here.",
+                statusCode: StatusCodes.Status404NotFound);
+        }
+
+        try
+        {
+            await command(ma.AddonSlug);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or SourceException or System.Net.WebSockets.WebSocketException
+                                   or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "{Action} failed", done);
+            return Results.Problem(title: "Home Assistant didn't do it",
+                detail: SourceErrors.Describe("Home Assistant", ex, ex is TaskCanceledException, 100),
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+
+        logger.LogInformation("{Action} from the dashboard", done);
+        await poller.PollNowAsync(home.Key, ct);
+        return Results.NoContent();
+    }
+
     public static void MapMediaEndpoints(this WebApplication app)
     {
         // POST /api/home/entities/media_player.kitchen/media  { "action": "next" }

@@ -2053,6 +2053,99 @@ a.nav-item:hover {
   margin: 0;
 }
 
+/* "2.11.0 · 9 of 13 speakers reachable", after the title; the link stays on the right. */
+.ma-frame-head {
+  gap: 12px;
+}
+
+.ma-frame-open {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.ma-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--faint);
+}
+
+.ma-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ma-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok, #3fb950);
+}
+
+.ma-status.is-warn .ma-status-dot,
+.ma-status.is-busy .ma-status-dot {
+  background: var(--warn, #d29922);
+}
+
+.ma-status.is-busy .ma-status-dot {
+  animation: ma-pulse 1.2s ease-in-out infinite;
+}
+
+.ma-status.is-down {
+  color: var(--warn, #d29922);
+}
+
+.ma-status.is-down .ma-status-dot {
+  background: var(--bad, #f85149);
+}
+
+.ma-status .button-quiet {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.ma-restart {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@keyframes ma-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-status.is-busy .ma-status-dot {
+    animation: none;
+  }
+}
+
+/* "Asked to sign in?": closed, one quiet line under the header. */
+.ma-signin {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.ma-signin summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.ma-signin p {
+  max-width: 640px;
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.board-main-fill .ma-signin {
+  font-size: 11px;
+}
+
 .ma-frame-box {
   position: relative;
   display: flex;

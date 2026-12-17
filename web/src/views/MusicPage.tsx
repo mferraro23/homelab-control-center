@@ -1,4 +1,5 @@
 import { type Auth } from '../auth'
+import { MusicAssistantSettings, MusicAssistantStatus } from '../components/MusicAssistantControls'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import MusicSettings from '../components/MusicSettings'
 import PageSettings from '../components/PageSettings'
@@ -59,10 +60,14 @@ function MusicPage({ health, home, auth, settings, update }: Props) {
         />
       )}
 
-      <MusicAssistantFrame url={settings.musicAssistantUrl} />
+      <MusicAssistantFrame
+        url={settings.musicAssistantUrl}
+        status={home.data?.musicAssistant && <MusicAssistantStatus ma={home.data.musicAssistant} auth={auth} />}
+      />
 
       <PageSettings title="Music settings">
         <MusicSettings url={settings.musicAssistantUrl} update={update} />
+        <MusicAssistantSettings home={home} auth={auth} />
       </PageSettings>
     </>
   )

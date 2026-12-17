@@ -73,6 +73,8 @@ builder.Services.AddSingleton<IDataSource, UptimeKumaConnector>();
 // as itself too, and the IDataSource entry points at that same instance.
 builder.Services.AddSingleton<HomeAssistantConnector>();
 builder.Services.AddSingleton<IDataSource>(sp => sp.GetRequiredService<HomeAssistantConnector>());
+// HA's WebSocket, for the one add-on setting its REST API can't change (auto update).
+builder.Services.AddSingleton<HomeAssistantSocket>();
 // Weather for the board, from Home Assistant's weather entity (same address and token).
 builder.Services.AddSingleton<IDataSource, WeatherConnector>();
 // Tech and AI headlines for the board, from public RSS feeds (News:Enabled to turn off).
@@ -153,6 +155,7 @@ app.MapAuthEndpoints();
 app.MapHomeCommands();
 app.MapMediaEndpoints();
 app.MapSunLights();
+app.MapMusicAssistant();
 app.MapPiHoleCommands();
 
 // Upcoming and live games for the Sports page: GET /api/sports/games?leagues=nfl,nba

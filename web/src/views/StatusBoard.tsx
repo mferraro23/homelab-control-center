@@ -9,6 +9,7 @@ import BoardWeather from '../components/BoardWeather'
 import Clock from '../components/Clock'
 import NightScreen from '../components/NightScreen'
 import { BrandMark, NavIcon, type Page } from '../components/Sidebar'
+import { MusicAssistantSettings, MusicAssistantStatus } from '../components/MusicAssistantControls'
 import MusicAssistantFrame from '../components/MusicAssistantFrame'
 import NowPlaying from '../components/NowPlaying'
 import PiHoleOverview from '../components/pihole/PiHoleOverview'
@@ -293,7 +294,11 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
                   showSignInHint={false}
                   onSignedOut={auth.refresh}
                 />
-                <MusicAssistantFrame url={settings.musicAssistantUrl} compact />
+                <MusicAssistantFrame
+                  url={settings.musicAssistantUrl}
+                  compact
+                  status={home.data?.musicAssistant && <MusicAssistantStatus ma={home.data.musicAssistant} auth={auth} />}
+                />
               </>
             ) : (
               home.data && <p className="empty">No Music Assistant players.</p>
@@ -332,6 +337,7 @@ function StatusBoard({ health, nodes, pihole, uptime, allUptime, home, weather, 
           {tab === 'music' && (
             <PageSettings title="Music settings">
               <MusicSettings url={settings.musicAssistantUrl} update={update} />
+              <MusicAssistantSettings home={home} auth={auth} />
             </PageSettings>
           )}
           {tab === 'uptime' && (
